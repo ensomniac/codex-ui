@@ -25,7 +25,11 @@ try {
     [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, "$dir\devcon.exe", $true)
 } finally { $zip.Dispose() }
 New-Item 'C:\VirtualDisplayDriver' -ItemType Directory -Force | Out-Null
-Copy-Item "$files\vdd_settings.xml" 'C:\VirtualDisplayDriver\vdd_settings.xml'
+[xml]$config = Get-Content "$files\vdd_settings.xml" -Raw
+foreach ($mode in @($config.vdd_settings.resolutions.resolution)) {
+    if ($mode.width -ne '3840') { $mode.ParentNode.RemoveChild($mode) | Out-Null }
+}
+$config.Save('C:\VirtualDisplayDriver\vdd_settings.xml')
 # Windows prompts for a first-time device publisher even after validating
 # the catalog. Preselect this verified leaf only for the duration of installation.
 $publishers = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher', 'LocalMachine')

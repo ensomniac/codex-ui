@@ -1,5 +1,6 @@
 """Exercise the public CLI on a disposable Windows Forms window and save visual evidence."""
 import argparse
+import ctypes
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import uuid
 
 from PIL import Image
 import win32api
+import win32con
 import win32gui
 
 
@@ -30,6 +32,17 @@ def main():
             raise AssertionError(f"{argv}: {run.stdout} {run.stderr}")
         return json.loads(run.stdout)
 
+    if options.extended and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+        # Make screen pixels on the second monitor negative, as on a desktop
+        # with the external monitor placed to the left of the primary.
+        for handle, _, _ in win32api.EnumDisplayMonitors():
+            info = win32api.GetMonitorInfo(handle)
+            if not info["Flags"] & 1:
+                mode = win32api.EnumDisplaySettings(info["Device"], win32con.ENUM_CURRENT_SETTINGS)
+                mode.Position_x, mode.Position_y = -mode.PelsWidth, 0
+                mode.Fields = win32con.DM_POSITION
+                assert win32api.ChangeDisplaySettingsEx(info["Device"], mode, win32con.CDS_UPDATEREGISTRY) == 0
+        time.sleep(.5)
     title = "codex-ui verification " + uuid.uuid4().hex[:10]
     proc = subprocess.Popen(["powershell.exe", "-NoProfile", "-STA", "-File",
                              Path(__file__).resolve().parents[1] / "tests/windows_playground.ps1", title])
@@ -54,7 +67,7 @@ def main():
             {"type": "key", "chord": "ctrl+a"}, {"type": "type", "text": text},
             {"type": "press", "role": "button", "name": "Activate demo"}]}
         cli("run", "--plan", json.dumps(plan), "--capture-after")
-        cli("wait-for", *target, "--name", "Activated " + text)
+        cli("wait-for", *target, "--name", "Activated 1 - " + text)
         shot = cli("capture", *target, "--format", "png", "--label", "native-playground")["capture"]
         image = Image.open(shot["path"])
         assert image.size == (460, 300)
@@ -63,6 +76,7 @@ def main():
         rect = shot["screen_rect_points"]
         pixel = (button["x"] - rect["x"] + button["width"]//2, button["y"] - rect["y"] + button["height"]//2)
         cli("click", *target, "--capture", shot["path"], "--pixel", *pixel)
+        cli("wait-for", *target, "--name", "Activated 2 - " + text)
         cli("move", *target, "--normalized", .2, .2)
         cli("double-click", *target, "--window-point", 40, 60)
         cli("scroll", *target, "--delta-y", -120)
@@ -102,14 +116,22 @@ def main():
                 action.wait()
         if options.extended:
             assert len(screens) >= 2, screens
-            for screen in screens:
+            if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+                assert any(s["rect_points"]["x"] < 0 for s in screens), screens
+            for index, screen in enumerate(screens, 3):
                 cli("window-set", *target, "--preset", "center", "--display", screen["index"])
                 sidecar = cli("capture", *target, "--format", "png", "--label", "display-" + str(screen["index"]))["capture"]
                 geometry = sidecar["screen_rect_points"]
                 assert geometry["x"] >= screen["rect_points"]["x"]
                 assert geometry["y"] >= screen["rect_points"]["y"]
                 assert geometry["x"] + geometry["width"] <= screen["rect_points"]["x"] + screen["rect_points"]["width"]
-                cli("click", *target, "--capture", sidecar["path"], "--pixel", *pixel)
+                # Per-monitor UI scaling may move the control within the window.
+                dest = next(n["frame_points"] for n in cli("inspect", *target)["elements"] if n["name"] == "Activate demo")
+                px = dest["x"] - geometry["x"] + dest["width"] // 2
+                py = dest["y"] - geometry["y"] + dest["height"] // 2
+                cli("click", *target, "--capture", sidecar["path"], "--pixel", px, py)
+                cli("wait-for", *target, "--name", f"Activated {index} - " + text)
+                print(f"Verified monitor {screen['index']} at {geometry} and window DPI {ctypes.windll.user32.GetDpiForWindow(hwnd)}")
                 assert win32api.GetCursorPos() == pointer
         failure = cli("run", "--plan", json.dumps({**plan, "actions": [
             {"type": "move", "at": [120, 120]}, {"type": "press", "name": "missing"}]}), success=False)

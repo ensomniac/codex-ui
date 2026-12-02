@@ -347,7 +347,8 @@ def read_ocr(image_path: str, tesseract: str, *, psm: int = 11) -> list[dict[str
         [tesseract, image_path, "stdout", "--psm", str(psm), "tsv"],
         check=False,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if result.returncode != 0:
         raise UIControlError("Tesseract failed: " + (result.stderr.strip() or "unknown error"))

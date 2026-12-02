@@ -31,7 +31,8 @@ def resolve(spec, session):
     if spec.window_id is not None:
         matches = [w for w in available if w.window_id == spec.window_id]
     elif spec.frontmost or not (spec.app or spec.title):
-        matches = [w for w in available if w.window_id == gui.GetForegroundWindow()]
+        matches = filter_windows([w for w in available if w.window_id == gui.GetForegroundWindow()],
+                                 app=spec.app, title=spec.title)
     else:
         matches = filter_windows([w for w in available if w.on_screen], app=spec.app, title=spec.title)
     return ResolvedTarget(select_occurrence(matches, spec.occurrence, "window"))
@@ -119,7 +120,7 @@ def action(args, target, session):
         if cmd == "move":
             input.glide(win32api.GetCursorPos(), point, getattr(args, "duration", .05), session.checkpoint)
         elif cmd == "scroll":
-            input.scroll(point, args.delta_x, args.delta_y)
+            input.scroll(point, int(args.delta_x), int(args.delta_y))
         else:
             input.click(point, args.button, 2 if cmd == "double-click" else getattr(args, "count", 1))
         return {"screen_point": dict(zip(("x", "y"), point))}

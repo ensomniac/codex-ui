@@ -62,7 +62,8 @@
         }
       });
     });
-    select(tabs[0]);
+    const platform = navigator.userAgentData?.platform || navigator.platform;
+    select(platform.startsWith("Win") ? document.getElementById("tab-windows") : tabs[0]);
   }
 
   const review = document.querySelector("#review-button");

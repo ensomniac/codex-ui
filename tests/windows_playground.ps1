@@ -18,7 +18,8 @@ $activate.SetBounds(24, 78, 140, 40)
 $result = New-Object Windows.Forms.Label
 $result.Text = 'Ready'
 $result.SetBounds(24, 150, 390, 45)
-$activate.Add_Click({ $result.Text = "Activated " + $field.Text })
+$script:count = 0
+$activate.Add_Click({ $script:count++; $result.Text = "Activated $script:count - " + $field.Text })
 $form.Controls.AddRange(@($field, $activate, $result))
 $form.Add_Shown({ $form.Activate(); $field.Focus() })
 [Windows.Forms.Application]::Run($form)
