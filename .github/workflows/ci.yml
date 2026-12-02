@@ -46,12 +46,26 @@ jobs:
       - run: uv run python scripts/prepare.py --check
       - run: uv run ruff check .
       - run: uv run python -m unittest discover -s tests -v
-      - name: Exercise real Win32 and UI Automation commands
+      - name: Exercise Chrome on the Windows desktop
         if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $chrome = "${env:ProgramFiles}\Google\Chrome\Application\chrome.exe"
+          if (-not (Test-Path $chrome)) {
+            $msi = if ($env:RUNNER_ARCH -eq 'ARM64') { 'googlechromestandaloneenterprise_arm64.msi' } else { 'googlechromestandaloneenterprise64.msi' }
+            $installer = Join-Path $env:RUNNER_TEMP $msi
+            Invoke-WebRequest "https://dl.google.com/dl/chrome/install/$msi" -OutFile $installer
+            if ((Get-AuthenticodeSignature $installer).Status -ne 'Valid') { throw 'Invalid Chrome installer signature' }
+            $install = Start-Process msiexec.exe -ArgumentList "/i `"$installer`" /qn /norestart" -Wait -PassThru
+            if ($install.ExitCode -notin 0,3010) { throw "Chrome installer exited $($install.ExitCode)" }
+          }
+          uv run python scripts/windows_chrome_smoke.py --chrome "$chrome" --evidence "${{ runner.temp }}/desktop-evidence"
+      - name: Exercise real Win32 and UI Automation commands
+        if: always() && runner.os == 'Windows'
         run: uv run python scripts/windows_desktop_smoke.py --evidence "${{ runner.temp }}/desktop-evidence"
       - name: Save Windows playground captures
         if: always() && runner.os == 'Windows'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-${{ matrix.os }}
           path: ${{ runner.temp }}/desktop-evidence

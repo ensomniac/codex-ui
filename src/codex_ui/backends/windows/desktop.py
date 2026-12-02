@@ -38,8 +38,11 @@ def displays():
 
 def process_app(pid):
     try:
-        with win32api.OpenProcess(0x1000, False, pid) as handle:
+        handle = win32api.OpenProcess(0x1000, False, pid)
+        try:
             path = win32process.GetProcessImageFileName(handle)
+        finally:
+            handle.Close()
         name = Path(path).stem
         return {"chrome": "Google Chrome", "msedge": "Microsoft Edge"}.get(name.lower(), name)
     except (OSError, win32api.error):

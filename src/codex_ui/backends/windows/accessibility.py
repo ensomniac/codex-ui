@@ -26,6 +26,7 @@ def client():
     cache = automation.CreateCacheRequest()
     for prop in (*PROPS.values(), 30001):
         cache.AddProperty(prop)
+    cache.TreeScope = 7
     roles = {getattr(module, attr): attr[4:-13] for attr in dir(module)
              if attr.startswith("UIA_") and attr.endswith("ControlTypeId")}
     return module, automation, cache, roles
@@ -77,15 +78,19 @@ class Node:
 
 def nodes(hwnd):
     _, automation, cache, _ = client()
-    root = automation.ElementFromHandle(hwnd)
-    # A single provider request retrieves all common properties across process boundaries.
-    array = root.FindAllBuildCache(7, automation.CreateTrueCondition(), cache)
-    if array.Length > 30000:
-        raise UIControlError("UI Automation tree exceeds 30000 elements")
+    root = automation.ElementFromHandleBuildCache(hwnd, cache)
+    pending = [(root, None)]
     result = []
-    for i in range(array.Length):
+    while pending:
+        element, parent = pending.pop()
         try:
-            result.append(Node(array.GetElement(i)))
+            node = Node(element, parent)
+            result.append(node)
+            if len(result) > 30000:
+                raise UIControlError("UI Automation tree exceeds 30000 elements")
+            children = element.GetCachedChildren()
+            if children:
+                pending.extend((children.GetElement(i), node) for i in reversed(range(children.Length)))
         except COMError:
             continue  # A transient element may disappear during inspection.
     return result
