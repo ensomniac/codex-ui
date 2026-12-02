@@ -3,7 +3,8 @@ import hashlib
 from importlib.resources import files
 import os
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from shutil import copymode
+from tempfile import TemporaryDirectory
 
 from .models import UIControlError
 
@@ -33,12 +34,10 @@ def install(agent: str, path: str | None = None) -> dict:
             except FileExistsError:
                 if backup.read_bytes() != existing:
                     raise UIControlError(f"Skill backup changed during installation: {backup}")
-        handle = NamedTemporaryFile(dir=target, prefix=".SKILL-", delete=False)
-        temporary = Path(handle.name)
-        try:
-            with handle:
-                handle.write(content)
+        with TemporaryDirectory(dir=target, prefix=".skill-") as directory:
+            temporary = Path(directory) / "SKILL.md"
+            temporary.write_bytes(content)
+            if existing is not None:
+                copymode(destination, temporary)
             temporary.replace(destination)
-        finally:
-            temporary.unlink(missing_ok=True)
     return {"agent": agent, "skill_path": str(destination), "backup": str(backup) if backup else None}
