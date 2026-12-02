@@ -27,9 +27,15 @@ $previous = gh api 'repos/ensomniac/codex-ui/releases?per_page=100' | ConvertFro
     Sort-Object { [version]$_.tag_name.Substring(1) } -Descending | Select-Object -First 1
 if (-not $previous) { throw 'Previous stable release missing' }
 $priorVersion = $previous.tag_name.Substring(1)
-function Verify-Upgrade($Cli) {
+function Verify-Upgrade($Cli, $PreviousPython = $null) {
     if ((& $Cli --version) -ne "codex-ui $priorVersion") { throw "Missing previous version in $Cli" }
-    $upgrade = & $Cli upgrade | ConvertFrom-Json
+    if ($PreviousPython -and [version]$priorVersion -lt [version]'2.2.1') {
+        # Older pip-built Windows launchers cannot replace their own running
+        # executable. Run that release's updater with its owning interpreter.
+        $upgrade = & $PreviousPython -m codex_ui upgrade | ConvertFrom-Json
+    } else {
+        $upgrade = & $Cli upgrade | ConvertFrom-Json
+    }
     if ($LASTEXITCODE -or -not $upgrade.updated -or $upgrade.installed_version -ne $version) { throw "Upgrade from $priorVersion failed in $Cli" }
     Verify-CLI $Cli
 }
@@ -39,13 +45,13 @@ uv venv --seed --python 3.12 $pyEnv
 if ($LASTEXITCODE) { throw 'Failed creating pip environment' }
 & "$pyEnv\Scripts\python.exe" -m pip install $oldWheel
 if ($LASTEXITCODE) { throw 'Previous pip release installation failed' }
-Verify-Upgrade "$pyEnv\Scripts\codex-ui.exe"
+Verify-Upgrade "$pyEnv\Scripts\codex-ui.exe" "$pyEnv\Scripts\python.exe"
 
 $env:PIPX_HOME = Join-Path $dir 'pipx'
 $env:PIPX_BIN_DIR = Join-Path $dir 'pipx-bin'
 uv tool run --from pipx pipx install --python (uv python find 3.12) $oldWheel
 if ($LASTEXITCODE) { throw 'Previous pipx release installation failed' }
-Verify-Upgrade (Join-Path $env:PIPX_BIN_DIR 'codex-ui.exe')
+Verify-Upgrade (Join-Path $env:PIPX_BIN_DIR 'codex-ui.exe') (Join-Path $env:PIPX_HOME 'venvs\ensomniac-codex-ui\Scripts\python.exe')
 
 # Exercise the previous npm bridge, then install the new tarball into the same prefix.
 $npmDir = Join-Path $dir 'npm'

@@ -76,7 +76,7 @@ codex-ui upgrade
 codex-ui skill install
 ```
 
-The universal upgrade command resolves the latest stable release, verifies the wheel's GitHub SHA-256 digest and updates the environment that owns the runtime. It uses `uv tool install --force` or `pipx install --force` for pinned-wheel tool installs, pip/uv in a regular venv, or `brew update` and `brew upgrade` for Homebrew. On Windows, it updates packages in place so the running Python interpreter is retained. It never needs a desktop backend to update the package. Windows 2.0.0 users should rerun the installer once to receive the 2.0.1 updater fix.
+The universal upgrade command resolves the latest stable release, verifies the wheel's GitHub SHA-256 digest and updates the environment that owns the runtime. It uses `uv tool install --force` or `pipx install --force` for pinned-wheel tool installs, pip/uv in a regular venv, or `brew update` and `brew upgrade` for Homebrew. On Windows, it updates packages in place so the running Python interpreter is retained. It never needs a desktop backend to update the package. For Windows pip or pipx installations through 2.2.0, run the owning environment’s `python -m codex_ui upgrade` once. This lets Windows replace the older executable. Later releases handle a pip-created launcher directly. Windows 2.0.0 users should rerun the installer once to receive the 2.0.1 updater fix.
 
 For the JS bridge, this upgrades its cached Python runtime. To upgrade the bridge itself, repeat your package manager's install command using the new release's `.tgz` URL. Direct-URL requirements are pinned: a generic `npm update`, `pipx upgrade` or `uv tool upgrade` may keep the old URL. Use the universal command or a new release URL, not an expectation that a pinned URL changes.
 

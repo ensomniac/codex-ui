@@ -123,6 +123,14 @@ def main() -> None:
             prior_version = previous["tag_name"][1:]
             prior = root / wheel_asset(previous)["name"]
             prior.write_bytes(download(previous))
+        if args.candidate and sys.platform == "win32":
+            pip_root = root / "pip-launcher"
+            run(["uv", "venv", "--seed", "--python", sys._base_executable, str(pip_root)], os.environ)
+            python = str(pip_root / "Scripts/python.exe")
+            run([python, "-m", "pip", "install", str(prior)], os.environ)
+            pip_cli = str(pip_root / "Scripts/codex-ui.exe")
+            updated = json.loads(run([pip_cli, "upgrade"], os.environ))
+            assert updated["updated"] and run([pip_cli, "--version"], os.environ).strip() == f"codex-ui {version}"
         command, env = install(root / "upgrade", prior)
         assert run([command, "--version"], env).strip() == f"codex-ui {prior_version}"
         result = json.loads(run([command, "upgrade"], env))

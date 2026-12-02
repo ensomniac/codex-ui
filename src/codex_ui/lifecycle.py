@@ -6,6 +6,7 @@ Package-manager output goes to stderr so stdout remains a single JSON result.
 from __future__ import annotations
 
 import hashlib
+from importlib.metadata import distribution
 import json
 import os
 from pathlib import Path
@@ -77,7 +78,10 @@ def upgrade_command(method: str, wheel: str) -> list[str]:
         # Keep the running interpreter in place. Recreating a tool environment
         # tries to remove its locked Scripts/python.exe on Windows. The public
         # launcher remains a stable import of codex_ui.cli:main.
-        if shutil.which("uv"):
+        # pip-generated .exe launchers stay locked while the command runs.
+        # pip stages their replacement, whereas uv tries to unlink them first.
+        installer = (distribution("ensomniac-codex-ui").read_text("INSTALLER") or "").strip()
+        if installer != "pip" and shutil.which("uv"):
             return ["uv", "pip", "install", "--python", sys.executable, "--upgrade", wheel]
         return [sys.executable, "-m", "pip", "install", "--upgrade", wheel]
     if method == "pipx":
