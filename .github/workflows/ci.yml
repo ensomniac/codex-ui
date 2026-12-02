@@ -46,6 +46,16 @@ jobs:
       - run: uv run python scripts/prepare.py --check
       - run: uv run ruff check .
       - run: uv run python -m unittest discover -s tests -v
+      - name: Exercise real Win32 and UI Automation commands
+        if: runner.os == 'Windows'
+        run: uv run python scripts/windows_desktop_smoke.py --evidence "${{ runner.temp }}/desktop-evidence"
+      - name: Save Windows playground captures
+        if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: ${{ runner.temp }}/desktop-evidence
+          if-no-files-found: ignore
       - run: uv run codex-ui capabilities
       - run: uv run codex-ui schema
       - run: uv build

@@ -1,0 +1,83 @@
+"""Exercise the public CLI on a disposable Windows Forms window and save visual evidence."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import uuid
+
+from PIL import Image
+import win32api
+import win32gui
+
+
+def main():
+    args = argparse.ArgumentParser()
+    args.add_argument("--evidence", required=True, type=Path)
+    args.add_argument("--cli", default="codex-ui")
+    options = args.parse_args()
+    evidence = options.evidence.resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "CODEX_UI_SCREENSHOTS": str(evidence), "CODEX_UI_DEBUG": "1",
+           "PYTHONIOENCODING": "utf-8"}
+
+    def cli(*argv, success=True):
+        run = subprocess.run([options.cli, *map(str, argv)], capture_output=True, encoding="utf-8", env=env, timeout=90)
+        if run.returncode != (0 if success else 1):
+            raise AssertionError(f"{argv}: {run.stdout} {run.stderr}")
+        return json.loads(run.stdout)
+
+    title = "codex-ui verification " + uuid.uuid4().hex[:10]
+    proc = subprocess.Popen(["powershell.exe", "-NoProfile", "-STA", "-File",
+                             Path(__file__).resolve().parents[1] / "tests/windows_playground.ps1", title])
+    try:
+        deadline = time.monotonic() + 30
+        while not (hwnd := win32gui.FindWindow(None, title)) and time.monotonic() < deadline:
+            time.sleep(.1)
+        assert hwnd, "Windows Forms fixture did not appear"
+        target = ["--window-id", hwnd]
+        doctor = cli("doctor")
+        assert doctor["accessibility_trusted"] and doctor["screen_capture_available"]
+        screens = cli("displays")["displays"]
+        assert screens and cli("windows", "--title", title)["windows"][0]["window_id"] == hwnd
+        cli("focus", *target)
+        cli("window-set", *target, "--bounds", 60, 60, 460, 300)
+        text = "Hello Windows \u0394"
+        rows = cli("inspect", *target, "--all")["elements"]
+        assert any(n["role"] == "button" and n["name"] == "Activate demo" for n in rows), rows
+        pointer = win32api.GetCursorPos()
+        plan = {"schema_version": 1, "target": {"window_id": hwnd}, "actions": [
+            {"type": "press", "name": "Message", "role": "text_field"},
+            {"type": "key", "chord": "ctrl+a"}, {"type": "type", "text": text},
+            {"type": "press", "role": "button", "name": "Activate demo"}]}
+        cli("run", "--plan", json.dumps(plan), "--capture-after")
+        cli("wait-for", *target, "--name", "Activated " + text)
+        shot = cli("capture", *target, "--format", "png", "--label", "native-playground")["capture"]
+        image = Image.open(shot["path"])
+        assert image.size == (460, 300)
+        assert (238, 241, 246) in [color for _, color in image.convert("RGB").getcolors(1000000)]
+        button = next(n["frame_points"] for n in rows if n["name"] == "Activate demo")
+        rect = shot["screen_rect_points"]
+        pixel = (button["x"] - rect["x"] + button["width"]//2, button["y"] - rect["y"] + button["height"]//2)
+        cli("click", *target, "--capture", shot["path"], "--pixel", *pixel)
+        cli("move", *target, "--normalized", .2, .2)
+        cli("double-click", *target, "--window-point", 40, 60)
+        cli("scroll", *target, "--delta-y", -120)
+        cli("drag", *target, "--from", 110, 125, "--to", 140, 125)
+        assert win32api.GetCursorPos() == pointer
+        failure = cli("run", "--plan", json.dumps({**plan, "actions": [
+            {"type": "move", "at": [120, 120]}, {"type": "press", "name": "missing"}]}), success=False)
+        assert failure["schema_version"] == 1 and win32api.GetCursorPos() == pointer
+        print(json.dumps({"doctor": doctor, "text_verified": text, "image_size": image.size,
+                          "pointer_restored_after_success_and_error": True}))
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
+
+
+if __name__ == "__main__":
+    if sys.platform != "win32":
+        raise SystemExit("Requires an interactive Windows desktop")
+    main()

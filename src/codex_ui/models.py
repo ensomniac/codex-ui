@@ -8,6 +8,10 @@ class UIControlError(RuntimeError):
     """A predictable command failure suitable for structured output."""
 
 
+class NoMatchError(UIControlError):
+    """A selector matched no elements."""
+
+
 class AmbiguousTargetError(UIControlError):
     """More than one target matched a fail-closed selector."""
 

@@ -29,7 +29,7 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(result["error"]["message"], "No window matched")
 
     def test_lifecycle_is_portable_without_claiming_desktop_support(self):
-        for platform in ("linux", "win32"):
+        for platform in ("linux", "freebsd"):
             result = capabilities(platform)
             self.assertFalse(result["desktop_supported"])
             self.assertTrue(result["lifecycle"]["upgrade"])

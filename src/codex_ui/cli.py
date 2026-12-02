@@ -13,11 +13,15 @@ from .config import SCHEMA_VERSION
 from .parser import build_parser
 
 
-def command_schema() -> dict[str, Any]:
+def command_schema(command_name: str | None = None) -> dict[str, Any]:
     parser = build_parser()
     sub = next(action for action in parser._actions if isinstance(action, argparse._SubParsersAction))
     commands = {}
+    if command_name and command_name not in sub.choices:
+        raise ValueError(f"Unknown command {command_name!r}")
     for name, command in sub.choices.items():
+        if command_name and name != command_name:
+            continue
         commands[name] = {
             "description": command.description or next((p.help for p in sub._choices_actions if p.dest == name), ""),
             "arguments": [
@@ -36,7 +40,7 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
         from .backends.registry import capabilities
         return capabilities()
     if args.command == "schema":
-        return command_schema()
+        return command_schema(args.command_name)
     if args.command == "upgrade":
         from .lifecycle import upgrade
         return upgrade(check=args.check)

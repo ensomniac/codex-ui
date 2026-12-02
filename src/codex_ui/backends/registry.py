@@ -7,11 +7,11 @@ from ..models import UIControlError
 
 def capabilities(platform_name: str | None = None) -> dict[str, Any]:
     current = platform_name or sys.platform
-    supported = current == "darwin"
+    supported = current in ("darwin", "win32")
     return {
         "platform": current,
         "desktop_supported": supported,
-        "backend": "macos" if supported else None,
+        "backend": {"darwin": "macos", "win32": "windows"}.get(current),
         "desktop": {name: supported for name in (
             "capture", "windows", "accessibility", "ocr_optional", "mouse", "keyboard",
             "chrome_dom", "chrome_console", "window_layout", "visible_indicator",
@@ -22,6 +22,9 @@ def capabilities(platform_name: str | None = None) -> dict[str, Any]:
 
 
 def execute(args: Any) -> dict[str, Any]:
+    if sys.platform == "win32":
+        from .windows import engine
+        return engine.execute(args)
     if sys.platform != "darwin":
         raise UIControlError(
             f"Desktop control is not released for {sys.platform} yet. "
