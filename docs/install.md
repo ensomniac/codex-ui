@@ -91,7 +91,7 @@ codex-ui skill install --agent generic  # ~/.agents/skills/control-local-ui
 codex-ui skill install --path /your/skills/control-local-ui
 ```
 
-The wheel contains the skill matching its release. Existing differing content is saved as `SKILL.md.previous` before replacement. A manual alternative is to copy `skills/control-local-ui` from the release source. Agents supporting the open SKILL.md format can consume it directly. [Codex skills documentation](https://learn.chatgpt.com/docs/build-skills) describes host-specific discovery.
+The wheel contains the skill matching its release. The first local version is saved as `SKILL.md.previous`. If a later upgrade needs a different backup, its filename includes the content hash. The command reports the backup it used. A manual alternative is to copy `skills/control-local-ui` from the release source. Agents supporting the open SKILL.md format can consume it directly. [Codex skills documentation](https://learn.chatgpt.com/docs/build-skills) describes host-specific discovery.
 
 ## First desktop use
 

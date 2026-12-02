@@ -4,6 +4,7 @@
 
 - Windows Chrome inspection selects the Console inside an existing DevTools window and verifies restoration of the original panel.
 - Windows OCR clicks include the source capture and screen coordinates. Scroll results include both deltas and use the established macOS coordinate format.
+- Skill installation keeps earlier local customizations across repeated upgrades and preserves their original bytes.
 - Windows acceptance now checks a painted control’s click handler and upgrades through the published Scoop and WinGet packages.
 
 ## 2.2.0 — 2026-12-02

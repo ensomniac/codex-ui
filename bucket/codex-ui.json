@@ -7,11 +7,11 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/codex-ui-2.2.1-windows-x64.exe#/codex-ui.exe",
-      "hash": "f97e06c3d0c74e05e1a1a9fa4bd043b3f55b6dac044639f7ae2da127541fff2d"
+      "hash": "e16330b16815f7cdc055df18b8db360d650e9c5fcbf2d525650ad1c584540fc5"
     },
     "arm64": {
       "url": "https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/codex-ui-2.2.1-windows-arm64.exe#/codex-ui.exe",
-      "hash": "44191ce67d4928db17b22afdf728c7acc6d541706fc7c53b6a4375a8874b1d82"
+      "hash": "a4568f4f0e7b782d2fbd000b070150ae94e6ad6ea337049c6c5db9fb8d8b8bac"
     }
   },
   "bin": "codex-ui.exe"
