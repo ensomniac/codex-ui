@@ -107,12 +107,15 @@ def focus(window):
         if gui.GetForegroundWindow() == hwnd:
             return
         time.sleep(.025)
-    # Windows unlocks foreground activation on an Alt transition. Retry once,
-    # then require the real foreground HWND before issuing target input.
-    from . import input
-    input.send([input.key(18), input.key(18, flags=2)])
-    user32.SetForegroundWindow(hwnd)
-    for _ in range(20):
+    # Give the target's own UI Automation provider a chance to focus its root.
+    from . import accessibility
+    try:
+        accessibility.client()[1].ElementFromHandle(hwnd).SetFocus()
+    except OSError:
+        pass
+    if gui.GetForegroundWindow() != hwnd:
+        user32.SwitchToThisWindow(hwnd, True)
+    for _ in range(24):
         if gui.GetForegroundWindow() == hwnd:
             return
         time.sleep(.025)

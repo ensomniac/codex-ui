@@ -173,6 +173,8 @@ def evaluate(window, nodes, expression, session, timeout):
         session.checkpoint()
         value = editor.element.GetCurrentPattern(10002).QueryInterface(module.IUIAutomationValuePattern)
         value.SetValue(source)
+        editor.element.SetFocus()
+        time.sleep(.10)
         session.checkpoint()
         input.chord("enter")
         deadline = time.monotonic() + timeout

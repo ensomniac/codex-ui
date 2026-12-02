@@ -54,6 +54,11 @@ def main():
                 dom = cli("chrome-dom", "--selector", "#result")
                 assert dom["result"]["dom"]["roots"][0]["text"].startswith("Activated 1 time"), dom
                 assert not any(n.data["id"] == "tab-console" for n in ax.nodes(window.window_id))
+            except BaseException:
+                if not any(n.data["id"] == "tab-console" for n in ax.nodes(window.window_id)) and desktop.gui.GetForegroundWindow() == window.window_id:
+                    input.chord("ctrl+shift+j")
+                    time.sleep(1)
+                raise
             finally:
                 rows = ax.nodes(window.window_id)
                 (args.evidence / "browser-uia.json").write_text(json.dumps([
