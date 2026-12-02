@@ -1,5 +1,5 @@
 """Keep a running Windows console launcher usable while upgrading its runtime."""
-from importlib.metadata import distribution
+from importlib.metadata import PackageNotFoundError, distribution
 import os
 from pathlib import Path
 import re
@@ -20,11 +20,12 @@ def runtime_root():
 
 
 def active_python():
-    root = runtime_root()
-    marker = root / "active"
     try:
+        root = runtime_root()
+        marker = root / "active"
         name = marker.read_text(encoding="ascii").strip()
-    except FileNotFoundError:
+    except (FileNotFoundError, PackageNotFoundError):
+        # Running directly from a source checkout has no installed distribution.
         return None
     if not re.fullmatch(r"runtime-[a-zA-Z0-9_-]+", name):
         raise UIControlError(f"Invalid Windows update record in {marker}")
