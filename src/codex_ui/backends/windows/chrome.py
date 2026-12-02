@@ -7,6 +7,7 @@ import uuid
 from ...models import ChromeTabInfo, ResolvedTarget, UIControlError
 from ..common import build_dom_expression, devtools_eval_wrapper, select_occurrence, DEVTOOLS_RESULT_PREFIX
 from . import accessibility as ax, desktop, input
+from .clipboard import result_transfer
 
 
 def ancestors(node):
@@ -165,36 +166,25 @@ def evaluate(window, nodes, expression, session, timeout):
     if (editor.data["value"] or "").strip():
         raise UIControlError("The DevTools prompt already contains an unfinished expression")
     marker = "codexui" + uuid.uuid4().hex
-    # Return the JSON in bounded text rows. Windows clipboard formats, including
-    # delayed-rendered formats supplied by other applications, stay untouched.
-    source = devtools_eval_wrapper(expression)
-    source = ("((copy) => " + source + ")(s => {const data=s.slice(" + str(len(DEVTOOLS_RESULT_PREFIX)) +
-              "); const parts=data.match(/[\\s\\S]{1,600}/gu)||['']; parts.forEach((p,i)=>console.log(" +
-              json.dumps(marker) + "+i+'/'+parts.length+' '+p));})")
+    source = devtools_eval_wrapper(expression).replace(json.dumps(DEVTOOLS_RESULT_PREFIX), json.dumps(marker), 1)
     module = ax.client()[0]
-    editor.element.SetFocus()
-    session.checkpoint()
-    value = editor.element.GetCurrentPattern(10002).QueryInterface(module.IUIAutomationValuePattern)
-    value.SetValue(source)
-    session.checkpoint()
-    input.chord("enter")
-    deadline = time.monotonic() + timeout
-    parts = {}
-    while time.monotonic() < deadline:
+    with result_transfer(marker) as read:
+        editor.element.SetFocus()
         session.checkpoint()
-        nodes = devtools_nodes(window)
-        for n in nodes:
-            found = re.fullmatch(marker + r"(\d+)/(\d+) ([\s\S]*)", n.name)
-            if found:
-                i, total = map(int, found.group(1, 2))
-                parts[i] = found[3]
-                if len(parts) == total:
-                    payload = json.loads("".join(parts[i] for i in range(total)))
-                    if not payload["ok"]:
-                        error = payload["error"]
-                        raise UIControlError(f"Chrome evaluation failed: {error['name']}: {error['message']}")
-                    return payload["value"]
-        time.sleep(.07)
+        value = editor.element.GetCurrentPattern(10002).QueryInterface(module.IUIAutomationValuePattern)
+        value.SetValue(source)
+        session.checkpoint()
+        input.chord("enter")
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            transfer = read()
+            if transfer is not None:
+                payload = json.loads(transfer)
+                if not payload["ok"]:
+                    error = payload["error"]
+                    raise UIControlError(f"Chrome evaluation failed: {error['name']}: {error['message']}")
+                return payload["value"]
+            time.sleep(.04)
     raise UIControlError("Timed out waiting for the DevTools evaluation result")
 
 
@@ -240,8 +230,11 @@ def inspect(args, target, session):
             if opened and nodes:
                 close = next((n for n in nodes if n.native_role == "Button" and
                               any("close-devtools" in (a.data["class"] or "").split() for a in ancestors(n))), None)
-                if close:
-                    close.activate()
+                if close and close.rect.area and win.rect.contains(*close.rect.center):
+                    desktop.focus(win)
+                    session.window = win
+                    session.checkpoint()
+                    input.click(close.rect.center)
                 else:
                     desktop.focus(win)
                     input.chord("f12")

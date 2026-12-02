@@ -40,6 +40,8 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           Get-Process -Id $PID | Select-Object Name,SessionId
+          query user
+          Get-Process -Name LockApp,LogonUI,CloudExperienceHostBroker,UserOOBEBroker -ErrorAction SilentlyContinue | Select-Object Name,SessionId,MainWindowTitle | Out-Host
           [Windows.Forms.Screen]::AllScreens | Select-Object DeviceName,Bounds,Primary
           Write-Output "Interactive desktop $([Environment]::UserInteractive)"
       - run: uv sync --locked --group dev

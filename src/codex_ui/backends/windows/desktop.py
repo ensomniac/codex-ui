@@ -118,7 +118,8 @@ def focus(window):
         time.sleep(.025)
     fg = gui.GetForegroundWindow()
     raise UIControlError(f"Windows denied foreground focus to {hwnd}; foreground HWND {fg}, "
-                         f"class {gui.GetClassName(fg) if fg else 'none'}")
+                         f"class {gui.GetClassName(fg) if fg else 'none'}, owner "
+                         f"{process_app(win32process.GetWindowThreadProcessId(fg)[1]) if fg else 'none'}")
 
 
 def layout(window, args):
