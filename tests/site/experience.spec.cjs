@@ -101,7 +101,7 @@ test("without JavaScript every install recipe and guide remains available", asyn
   });
   const page = await context.newPage();
   await page.goto("http://127.0.0.1:4198/");
-  for (const id of ["installer", "brew", "uv", "npm"])
+  for (const id of ["installer", "brew", "windows", "uv", "npm"])
     await expect(page.locator(`#panel-${id}`)).toBeVisible();
   await expect(page.getByRole("tablist")).toBeHidden();
   await page.getByText("Which agents can use it?", { exact: true }).click();

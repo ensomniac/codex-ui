@@ -1,5 +1,6 @@
 """Cached Microsoft UI Automation property snapshots and control patterns."""
 from functools import lru_cache
+import time
 
 import comtypes.client
 from comtypes import COMError
@@ -78,7 +79,17 @@ class Node:
 
 def nodes(hwnd):
     _, automation, cache, _ = client()
-    root = automation.ElementFromHandleBuildCache(hwnd, cache)
+    # Chromium rebuilds its root provider when DevTools docks or closes.
+    # Only retry this read. Repeating an activation could dispatch it twice.
+    deadline = time.monotonic() + 1.5
+    while True:
+        try:
+            root = automation.ElementFromHandleBuildCache(hwnd, cache)
+            break
+        except COMError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(.05)
     pending = [(root, None)]
     result = []
     while pending:

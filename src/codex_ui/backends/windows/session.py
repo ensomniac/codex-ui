@@ -2,6 +2,7 @@
 import ctypes as ct
 from ctypes import wintypes as wt
 import os
+import json
 import threading
 import time
 
@@ -10,6 +11,7 @@ import win32con as con
 import win32event
 import win32gui as gui
 
+from ...config import RUNTIME_STATE_PATH
 from ...models import UIControlError
 from . import desktop, input
 
@@ -31,6 +33,7 @@ class Session:
         self.state = "controlling" if control else "observing"
         self.pauses = 0
         self.last_physical = 0.
+        self.last_tagged_tick = None
         self.window = None
         self.ready = threading.Event()
         self.stop = threading.Event()
@@ -85,17 +88,31 @@ class Session:
                 gui.SetLayeredWindowAttributes(hwnd, 0, 235, con.LWA_ALPHA)
                 user32.SetWindowDisplayAffinity(hwnd, 0x11)
 
-            def hook(offset, mask):
+            def hook(flags_offset, tag_offset, mask):
                 @Hook
                 def receive(code, wp, lp):
-                    if code >= 0 and not (wt.DWORD.from_address(lp + offset).value & mask):
-                        self.last_physical = time.monotonic()
+                    if code >= 0:
+                        flags = wt.DWORD.from_address(lp + flags_offset).value
+                        tag = ct.c_size_t.from_address(lp + tag_offset).value
+                        if flags & mask and tag == input.TAG:
+                            self.last_tagged_tick = wt.DWORD.from_address(lp + flags_offset + 4).value
+                        else:
+                            # Hardware and other assistive input both take precedence.
+                            self.last_physical = time.monotonic()
                     return user32.CallNextHookEx(None, code, wp, lp)
                 return receive
 
-            # KBDLLHOOKSTRUCT.flags is at byte 8, MSLLHOOKSTRUCT.flags at byte 12.
-            callbacks = [hook(8, 0x10), hook(12, 1)]
+            mouse_tag = 24 if ct.sizeof(ct.c_void_p) == 8 else 20
+            callbacks = [hook(8, 16, 0x10), hook(12, mouse_tag, 1)]
             if self.control:
+                tick = win32api.GetLastInputInfo() & 0xffffffff
+                age = ((ct.windll.kernel32.GetTickCount() - tick) & 0xffffffff) / 1000
+                try:
+                    previous_tick = json.loads(RUNTIME_STATE_PATH.read_text())["windows_tagged_tick"]
+                except (OSError, ValueError, KeyError):
+                    previous_tick = None
+                if age < 3 and tick != previous_tick:
+                    self.last_physical = time.monotonic() - age
                 for kind, callback in zip((13, 14), callbacks):
                     handle = user32.SetWindowsHookExW(kind, callback, instance, 0)
                     if not handle:
@@ -158,5 +175,11 @@ class Session:
         finally:
             self.stop.set()
             self.thread.join(timeout=2)
+            if self.last_tagged_tick is not None:
+                try:
+                    RUNTIME_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+                    RUNTIME_STATE_PATH.write_text(json.dumps({"windows_tagged_tick": self.last_tagged_tick}))
+                except OSError:
+                    pass
             win32event.ReleaseMutex(self.lock)
             self.lock.Close()

@@ -101,7 +101,7 @@ another visible app if the desktop changed.
 ## Moving and resizing windows
 
 `window-set` changes position, size, exact bounds, or applies a common display
-layout through macOS Accessibility:
+layout through the native window manager.
 
 ```sh
 codex-ui window-set --app Safari --title Preview --position -2800 80
@@ -110,7 +110,7 @@ codex-ui window-set --chrome-url 'project/index.html' --bounds 3100 80 1800 1400
 codex-ui window-set --app Terminal --preset left-half --display 2 --margin 12
 ```
 
-Positions and bounds use global macOS points, including negative coordinates.
+Positions and bounds use global screen coordinates, including negative coordinates. Windows uses physical pixels and macOS uses points.
 Presets include maximize, halves, quarters, and center. Without `--display`, a
 preset uses the display containing most of the current window.
 
@@ -122,7 +122,7 @@ visible. The status indicator follows the window to its new bounds.
 
 ## Semantic and OCR actions
 
-`press` uses macOS Accessibility and fails if the element name/role is missing
+`press` uses macOS Accessibility or Windows UI Automation and fails if the element name/role is missing
 or ambiguous. `click-text` tries Accessibility first and uses Tesseract OCR only
 when no semantic control matches. Chrome page controls use a single click at
 the exact Accessibility frame because Chrome can acknowledge `AXPress` without
@@ -167,8 +167,7 @@ codex-ui chrome-eval --chrome-url 'project/index.html' \
 ```
 
 Keep evaluation expressions read-only unless page mutation is explicitly part
-of the authorized task. The temporary DevTools transfer preserves the complete
-macOS clipboard contents.
+of the authorized task. The temporary DevTools transfer preserves the clipboard formats on both systems.
 
 ## JSON sequences
 
@@ -207,3 +206,13 @@ the CLI-equivalent `position`, `size`, `bounds`, `preset`, `display`, `margin`,
 
 All commands emit versioned JSON on stdout and return nonzero on failure. Set
 `CODEX_UI_DEBUG=1` only when a traceback is needed.
+
+## Waiting for results and checking plans
+
+`schema COMMAND` returns a single command's arguments. Use `run --plan-file PLAN.json --check` to validate a plan on any platform. Execution performs the same structural check before touching the desktop.
+
+```sh
+codex-ui wait-for --chrome-url 'examples/playground.html' --name 'Activated 1 time' --contains --timeout 8
+```
+
+A `wait_for` action accepts the same name, role, contains, state and timeout fields. The states are `present`, `enabled` and `absent`. A timeout returns a structured error. After a plan fails, inspect the target before replaying earlier actions.

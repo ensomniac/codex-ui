@@ -1,5 +1,6 @@
 """Win32 discovery and geometry in per-monitor physical pixels."""
 import ctypes
+from ctypes import wintypes
 import os
 from pathlib import Path
 import time
@@ -15,6 +16,17 @@ from ..common import preset_window_rect, rect_matches, select_occurrence
 user32 = ctypes.windll.user32
 
 
+def input_desktop_available():
+    # UOI_IO reports whether the calling thread's desktop receives physical input.
+    user32.GetThreadDesktop.restype = wintypes.HANDLE
+    thread_desktop = user32.GetThreadDesktop(win32api.GetCurrentThreadId())
+    active = wintypes.BOOL()
+    size = wintypes.DWORD()
+    ok = user32.GetUserObjectInformationW(ctypes.c_void_p(thread_desktop), 6, ctypes.byref(active),
+                                          ctypes.sizeof(active), ctypes.byref(size))
+    return bool(ok and active.value)
+
+
 def enable_dpi():
     # An embedding process can already have established its process-wide context.
     if not user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4)):
@@ -24,6 +36,14 @@ def enable_dpi():
 def rect_from_edges(edges):
     left, top, right, bottom = edges
     return Rect(left, top, right - left, bottom - top)
+
+
+def window_rect(hwnd):
+    rect = wintypes.RECT()
+    result = ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(rect), ctypes.sizeof(rect))
+    if result == 0 and rect.right > rect.left and rect.bottom > rect.top and not gui.IsIconic(hwnd):
+        return rect_from_edges((rect.left, rect.top, rect.right, rect.bottom))
+    return rect_from_edges(gui.GetWindowRect(hwnd))
 
 
 def displays():
@@ -66,7 +86,7 @@ def windows(include_hidden=False):
         pid = win32process.GetWindowThreadProcessId(hwnd)[1]
         if pid == os.getpid():
             return True
-        rect = rect_from_edges(gui.GetWindowRect(hwnd))
+        rect = window_rect(hwnd)
         cloaked = ctypes.c_uint()
         ctypes.windll.dwmapi.DwmGetWindowAttribute(hwnd, 14, ctypes.byref(cloaked), 4)
         visible = not (cloaked.value or gui.IsIconic(hwnd)) and rect.area > 0
@@ -142,7 +162,7 @@ def focus(window):
 def layout(window, args):
     check_target(window)
     hwnd = window.window_id
-    original = rect_from_edges(gui.GetWindowRect(hwnd))
+    original = window_rect(hwnd)
     screens = displays()
     if args.bounds and (args.size or args.position or args.preset) or args.preset and (args.size or args.position):
         raise UIControlError("Select bounds, a preset, or position and size")
@@ -167,8 +187,17 @@ def layout(window, args):
     try:
         if placement[1] == con.SW_SHOWMAXIMIZED:
             gui.ShowWindow(hwnd, con.SW_RESTORE)
-        gui.SetWindowPos(hwnd, 0, *requested.to_int_tuple(), con.SWP_NOZORDER | con.SWP_NOACTIVATE)
-        actual = rect_from_edges(gui.GetWindowRect(hwnd))
+        # SetWindowPos includes DWM's invisible resize margins, which change
+        # across DPI boundaries. Measure on the destination before the retry.
+        for _ in range(2):
+            raw = rect_from_edges(gui.GetWindowRect(hwnd))
+            visible = window_rect(hwnd)
+            frame = Rect(requested.x + raw.x - visible.x, requested.y + raw.y - visible.y,
+                         requested.width + raw.width - visible.width, requested.height + raw.height - visible.height)
+            gui.SetWindowPos(hwnd, 0, *frame.to_int_tuple(), con.SWP_NOZORDER | con.SWP_NOACTIVATE)
+            actual = window_rect(hwnd)
+            if rect_matches(actual, requested, position=True, size=True, tolerance=0.5):
+                break
         constrained = not rect_matches(actual, requested, position=True, size=True)
         if constrained and not args.allow_constrained:
             raise UIControlError(f"Application constrained the requested bounds to {actual.to_json()}")

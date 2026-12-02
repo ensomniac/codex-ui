@@ -16,7 +16,7 @@ def capture(rect, *, target=None, label=None, image_format="jpg", quality=.92):
         raise UIControlError("Capture width and height must be positive")
     if not 0 <= quality <= 1:
         raise UIControlError("Image quality must be between 0 and 1")
-    image = ImageGrab.grab(bbox=(x, y, x+w, y+h), all_screens=True)
+    image = ImageGrab.grab(bbox=(x, y, x+w, y+h), all_screens=True, include_layered_windows=True)
     now = datetime.now().astimezone()
     safe = re.sub(r"[^\w-]", "-", label or "").strip("-")[:48]
     name = f"screen_{now:%Y%m%dT%H%M%S.%f%z}__{safe}__screen_xywh_{x}_{y}_{w}_{h}pt.{image_format}"

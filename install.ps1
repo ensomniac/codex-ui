@@ -1,4 +1,4 @@
-# Portable lifecycle installer. Windows native desktop control is planned.
+# Install the latest verified Windows desktop release in a per-user uv environment.
 $ErrorActionPreference = 'Stop'
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
     Invoke-Expression (Invoke-RestMethod https://astral.sh/uv/install.ps1)
@@ -15,4 +15,4 @@ if ($asset.browser_download_url -ne $url -or $asset.digest -notmatch '^sha256:[0
 uv tool install --python 3.12 --force "$url#sha256=$($asset.digest.Substring(7))"
 if ($LASTEXITCODE -ne 0) { throw 'Installation failed' }
 uv tool update-shell
-Write-Output 'Installed. Run codex-ui capabilities. Windows native desktop control is planned.'
+Write-Output 'Installed. Open a new PowerShell window and run codex-ui doctor.'

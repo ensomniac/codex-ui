@@ -10,7 +10,7 @@ Native desktop control for agents. Capture a window, read its controls, type, cl
 
 Desktop control runs locally, without an account, hosted service or telemetry. It uses the access of your local account. An activity indicator shows what is happening; the controller yields to physical input and restores the pointer afterward.
 
-**Native desktop support:** macOS 13+, Apple Silicon and Intel. Windows and Linux support installation, schemas, skills and upgrades; their native desktop backends are [planned](docs/platforms.md).
+Native desktop control runs on macOS 13+ and on interactive Windows desktops, including Windows 11 ARM64. Linux supports the installer, schema, plan checks, skills and upgrades. [Platform coverage](docs/platforms.md).
 
 ## See a native click
 
@@ -49,6 +49,15 @@ codex-ui skill install
 ```
 
 The installer supplies uv and an isolated Python runtime. macOS may request Accessibility, Screen Recording or Automation access for your terminal or agent host. `doctor` reports readiness. The tool adds no per-action confirmation prompt.
+
+On Windows, run this in PowerShell.
+
+```powershell
+irm https://raw.githubusercontent.com/ensomniac/codex-ui/main/install.ps1 | iex
+codex-ui doctor
+```
+
+Scoop and WinGet packages are available in the [Windows installation guide](docs/install.md#windows-package-managers).
 
 Or use Homebrew:
 

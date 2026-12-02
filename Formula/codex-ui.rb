@@ -2,9 +2,9 @@
 class CodexUi < Formula
   desc "Native desktop control for agents"
   homepage "https://ensomniac.github.io/codex-ui/"
-  url "https://github.com/ensomniac/codex-ui/releases/download/v2.1.1/ensomniac_codex_ui-2.1.1-py3-none-any.whl", using: :nounzip
-  sha256 "20a71320a50864f5acb797e95aa76cbdc37c84993426810eacee7c4c5b1527e9"
-  version "2.1.1"
+  url "https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac_codex_ui-2.2.0-py3-none-any.whl", using: :nounzip
+  sha256 "47fd24c2ebdea6a445f0f084c8a4a3f96167165997a26c063303535383c57171"
+  version "2.2.0"
   license "MIT"
   depends_on :macos
   on_macos do
@@ -12,6 +12,11 @@ class CodexUi < Formula
   end
   depends_on "python@3.12"
   depends_on "uv"
+
+  resource "fastjsonschema" do
+    url "https://files.pythonhosted.org/packages/d7/0d/6caab33488dc9d26440c24221fa610c7c8b83c30715ab45d31f0e004308e/fastjsonschema-2.22.3-py3-none-any.whl", using: :nounzip
+    sha256 "f670b443830b75aca3f00b75949efa20f4b2a80302ec7a21505c28dd54cffd43"
+  end
 
   resource "pyobjc-core" do
     url "https://files.pythonhosted.org/packages/86/b2/bbf7f049880ab40d110e66f25122342a1f6c98d6fe3c59bb98985503c660/pyobjc_core-12.2.2-cp312-cp312-macosx_10_13_universal2.whl", using: :nounzip
@@ -45,7 +50,7 @@ class CodexUi < Formula
     resources.each do |r|
       r.stage { wheel_dir.install Dir["*.whl"] }
     end
-    wheel_dir.install buildpath/"ensomniac_codex_ui-2.1.1-py3-none-any.whl"
+    wheel_dir.install buildpath/"ensomniac_codex_ui-2.2.0-py3-none-any.whl"
     system Formula["uv"].opt_bin/"uv", "pip", "install", "--offline", "--no-deps", "--python", libexec/"bin/python", *Dir[wheel_dir/"*.whl"]
     (bin/"codex-ui").write <<~SH
       #!/bin/sh
@@ -55,7 +60,7 @@ class CodexUi < Formula
   end
 
   test do
-    assert_match "codex-ui 2.1.1", shell_output("#{bin}/codex-ui --version")
+    assert_match "codex-ui 2.2.0", shell_output("#{bin}/codex-ui --version")
     assert_match '"desktop_supported": true', shell_output("#{bin}/codex-ui capabilities")
   end
 end

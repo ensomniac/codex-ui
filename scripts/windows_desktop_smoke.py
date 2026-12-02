@@ -68,6 +68,33 @@ def main():
         cli("scroll", *target, "--delta-y", -120)
         cli("drag", *target, "--from", 110, 125, "--to", 140, 125)
         assert win32api.GetCursorPos() == pointer
+        # An independent assistive input event exercises the same quiet-period
+        # handling as hardware. The separate process observes the real overlay.
+        pending = {**plan, "actions": [{"type": "wait", "seconds": 2}, {"type": "key", "chord": "tab"}]}
+        started = time.monotonic()
+        action = subprocess.Popen([options.cli, "run", "--plan", json.dumps(pending)],
+                                  env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+        try:
+            deadline = time.monotonic() + 15
+            bars = []
+            while not bars and time.monotonic() < deadline:
+                def find_bar(h, unused):
+                    if win32gui.GetClassName(h).startswith("CodexUiActivity") and win32gui.IsWindowVisible(h):
+                        bars.append(h)
+                    return True
+                win32gui.EnumWindows(find_bar, None)
+                time.sleep(.03)
+            assert len(bars) == 4, bars
+            time.sleep(.3)
+            win32api.mouse_event(1, 1, 0, 0, 0)
+            stdout, stderr = action.communicate(timeout=20)
+            assert action.returncode == 0, (stdout, stderr)
+            assert json.loads(stdout)["collision_pauses"] >= 1 and time.monotonic() - started >= 3
+            assert win32api.GetCursorPos() == pointer
+        finally:
+            if action.poll() is None:
+                action.kill()
+                action.wait()
         if options.extended:
             assert len(screens) >= 2, screens
             for screen in screens:

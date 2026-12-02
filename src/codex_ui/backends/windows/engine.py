@@ -52,7 +52,7 @@ def application_path(name):
 
 
 def tool_info(screens):
-    diagnostics = {}
+    diagnostics = {"input_desktop_available": desktop.input_desktop_available()}
     try:
         ax.client()[1].GetRootElement()
         diagnostics["accessibility_trusted"] = True
@@ -64,7 +64,7 @@ def tool_info(screens):
         diagnostics["screen_capture_available"] = True
     except Exception as exc:
         diagnostics.update(screen_capture_available=False, capture_error=str(exc))
-    return {**diagnostics, "ok": bool(screens and diagnostics["accessibility_trusted"] and
+    return {**diagnostics, "ok": bool(screens and diagnostics["input_desktop_available"] and diagnostics["accessibility_trusted"] and
                                       diagnostics["screen_capture_available"]),
             "platform": platform.platform(), "python": sys.executable, "launcher": shutil.which("codex-ui"),
             "tesseract": shutil.which("tesseract"), "displays": [s.to_json() for s in screens],
@@ -78,7 +78,7 @@ def activate(target, session):
     if target.chrome_tab:
         from . import chrome
         chrome.activate(target, session)
-    target.window = replace(target.window, rect=desktop.rect_from_edges(gui.GetWindowRect(target.window.window_id)))
+    target.window = replace(target.window, rect=desktop.window_rect(target.window.window_id))
     session.rect = target.window.rect
     session.checkpoint()
 
@@ -145,7 +145,10 @@ def action(args, target, session):
     if cmd == "capture":
         return capture(target.window.rect, target=target, label=args.label)
     if cmd == "wait-for":
-        return wait_for(args, lambda: [n.to_json() for n in ax.nodes(target.window.window_id)])
+        def observe():
+            session.checkpoint()
+            return [n.to_json() for n in ax.nodes(target.window.window_id)]
+        return wait_for(args, observe)
     raise UIControlError(f"Unknown action {cmd!r}")
 
 
@@ -166,7 +169,7 @@ def execute(args):
     cmd = args.command
     if cmd == "doctor":
         return tool_info(screens)
-    if not screens:
+    if not screens or not desktop.input_desktop_available():
         raise UIControlError("No interactive display. Sign in to the Windows desktop")
     control = cmd not in ("inspect", "wait-for", "windows", "displays", "capture") or getattr(args, "focus", False)
     plan = args.validated_plan if cmd == "run" else None

@@ -2094,7 +2094,11 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
                 indicator.finish(True)
 
     if command == "wait-for":
-        with CommandContext(target, "observing"):
+        background = bool(target.chrome_tab and target.chrome_tab.tab_index != target.chrome_tab.active_tab_index)
+        with CommandContext(target, "controlling" if background else "observing", monitor_user=background) as context:
+            if background:
+                context.wait_for_user()
+                activate_chrome_target(target)
             return {"target": target.to_json(), **wait_for(args, lambda: [node.to_json() for node in traverse_ax(target)])}
 
     if command == "inspect":

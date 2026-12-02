@@ -10,7 +10,23 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  windows-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+      - run: uv build
+      - run: uv run --locked python scripts/build_windows.py --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-packages
+          path: |
+            dist/*.exe
+            dist/codex-ui-winget.yaml
   test:
+    needs: windows-packages
     strategy:
       fail-fast: false
       matrix:
@@ -47,6 +63,20 @@ jobs:
       - run: uv run python scripts/prepare.py --check
       - run: uv run ruff check .
       - run: uv run python -m unittest discover -s tests -v
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: runner.os == 'Windows'
+        with:
+          name: windows-packages
+          path: ${{ runner.temp }}/windows-packages
+      - name: Check the native Windows package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          $package = (Get-ChildItem "$env:RUNNER_TEMP/windows-packages/*-$arch.exe").FullName
+          & $package doctor
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $package run --plan-file examples/playground.json --check
       - name: Exercise Chrome on the Windows desktop
         if: runner.os == 'Windows'
         shell: pwsh
@@ -87,6 +117,7 @@ jobs:
       - run: npm pack
   multimonitor:
     name: Windows extended desktop
+    timeout-minutes: 12
     if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
@@ -119,8 +150,8 @@ jobs:
       - run: npm run test:site
   complete:
     name: CI
-    needs: [test, site]
+    needs: [test, site, windows-packages, multimonitor]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test '${{ needs.test.result }}' = success && test '${{ needs.site.result }}' = success
+      - run: test '${{ needs.test.result }}' = success && test '${{ needs.site.result }}' = success && test '${{ needs.windows-packages.result }}' = success && test '${{ needs.multimonitor.result }}' != failure && test '${{ needs.multimonitor.result }}' != cancelled

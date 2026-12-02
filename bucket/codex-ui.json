@@ -1,0 +1,18 @@
+{
+  "version": "2.2.0",
+  "description": "Native desktop control for agents",
+  "homepage": "https://github.com/ensomniac/codex-ui",
+  "license": "MIT",
+  "depends": "main/uv",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/codex-ui-2.2.0-windows-x64.exe#/codex-ui.exe",
+      "hash": "084bfad8a6aab54fadea8671cbdb0ccb5a01bc0f6df589de9a9a7d3c48072733"
+    },
+    "arm64": {
+      "url": "https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/codex-ui-2.2.0-windows-arm64.exe#/codex-ui.exe",
+      "hash": "d4c49fc42cf718bc60cdfc218b2710d3655de07e5fa08936724563703a0ec5ca"
+    }
+  },
+  "bin": "codex-ui.exe"
+}

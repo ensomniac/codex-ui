@@ -1,12 +1,14 @@
 # Provision a second monitor only on the disposable GitHub-hosted acceptance VM.
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'This fixture requires a disposable hosted runner.'
 }
 $dir = Join-Path $env:RUNNER_TEMP 'codex-ui-display-fixture'
 New-Item $dir -ItemType Directory -Force | Out-Null
 function Fetch-Verified($Url, $File, $Hash) {
-    Invoke-WebRequest $Url -OutFile $File
+    Write-Host "Fetching $File"
+    Invoke-WebRequest $Url -OutFile $File -ConnectionTimeoutSeconds 20 -OperationTimeoutSeconds 120
     if ((Get-FileHash $File -Algorithm SHA256).Hash -ne $Hash) { throw "Unexpected digest for $File" }
 }
 $driver = Join-Path $dir 'driver.zip'
@@ -23,8 +25,9 @@ try {
 } finally { $zip.Dispose() }
 New-Item 'C:\VirtualDisplayDriver' -ItemType Directory -Force | Out-Null
 Copy-Item "$files\vdd_settings.xml" 'C:\VirtualDisplayDriver\vdd_settings.xml'
-& "$dir\devcon.exe" install "$files\MttVDD.inf" 'Root\MttVDD'
-if ($LASTEXITCODE -ne 0) { throw "Display driver installation returned $LASTEXITCODE" }
-Start-Process DisplaySwitch.exe -ArgumentList '/extend' -Wait
+$install = Start-Process "$dir\devcon.exe" -ArgumentList @('install', "`"$files\MttVDD.inf`"", 'Root\MttVDD') -NoNewWindow -PassThru
+if (-not $install.WaitForExit(90000)) { throw 'Timed out installing the signed display driver' }
+if ($install.ExitCode -ne 0) { throw "Display driver installation returned $($install.ExitCode)" }
+Start-Process DisplaySwitch.exe -ArgumentList '/extend'
 Start-Sleep -Seconds 3
 Get-PnpDevice -Class Display | Format-Table Status,FriendlyName -AutoSize

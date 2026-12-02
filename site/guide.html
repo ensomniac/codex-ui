@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Install and use native macOS computer control — codex-ui guide</title>
+    <title>Install and use Mac and Windows desktop control — codex-ui guide</title>
     <meta
       name="description"
       content="Install codex-ui, connect your agent, choose a window and verify your first desktop action. Commands, examples and troubleshooting."
@@ -14,8 +14,8 @@
       rel="canonical"
       href="https://ensomniac.github.io/codex-ui/guide.html"
     />
-    <link rel="stylesheet" href="style.css?v=2.1.1&amp;rev=chrome-1" />
-    <script src="site.js?v=2.1.1&amp;rev=chrome-1" defer></script>
+    <link rel="stylesheet" href="style.css?v=2.2.0&amp;rev=chrome-1" />
+    <script src="site.js?v=2.2.0&amp;rev=chrome-1" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -60,8 +60,7 @@
         <section id="install">
           <h2>Install and check</h2>
           <p>
-            Native desktop control requires <strong>macOS 13 or later</strong>,
-            on Apple Silicon or Intel. Run this in Terminal:
+            Use <strong>macOS 13 or later</strong> or an interactive Windows desktop. On Mac, run this in Terminal.
           </p>
           <div class="code-block">
             <pre><code id="guide-installer">curl -fsSL https://raw.githubusercontent.com/ensomniac/codex-ui/main/install.sh | sh</code></pre>
@@ -73,6 +72,10 @@
             >
               Copy command
             </button>
+          </div>
+          <p>On Windows, run this in PowerShell.</p>
+          <div class="code-block"><pre><code id="guide-windows">irm https://raw.githubusercontent.com/ensomniac/codex-ui/main/install.ps1 | iex</code></pre>
+            <button class="copy-button" data-copy="guide-windows" type="button" hidden>Copy command</button>
           </div>
           <p>
             The installer supplies uv if needed and creates an isolated Python
@@ -100,8 +103,7 @@
             <a
               href="https://github.com/ensomniac/codex-ui/blob/main/docs/install.md"
               >all installation paths</a
-            >, including pipx, pip, pnpm, Yarn, Bun and portable Windows
-            installation.
+            >, including Scoop, WinGet, pipx, pip, pnpm, Yarn and Bun.
           </p>
         </section>
         <section id="agents">
@@ -401,7 +403,7 @@ codex-ui skill install</code></pre>
               >bug report</a
             >.
           </p>
-          <h3>Windows or Linux reports no desktop backend</h3>
+          <h3>Linux reports no desktop backend</h3>
           <p>
             That is the current support boundary. Installation, upgrades, schema
             and skills are available; native desktop control is

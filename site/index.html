@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>codex-ui — macOS desktop control for AI agents</title>
+    <title>codex-ui — Mac and Windows desktop control for AI agents</title>
     <meta
       name="description"
       content="Let your agent use your Mac. Capture the screen, read controls, type, click and inspect Chrome in your existing session. Open source, by Ensomniac."
@@ -31,19 +31,19 @@
         "@context": "https://schema.org",
         "@type": "SoftwareSourceCode",
         "name": "codex-ui",
-        "description": "Open-source native macOS desktop control for local AI agents, including window capture, Accessibility actions and inspection of the existing Chrome session.",
+        "description": "Open-source native Mac and Windows desktop control for local AI agents, including window capture, Accessibility actions and inspection of the existing Chrome session.",
         "url": "https://ensomniac.github.io/codex-ui/",
         "codeRepository": "https://github.com/ensomniac/codex-ui",
         "programmingLanguage": "Python",
-        "runtimePlatform": "macOS 13 or later",
+        "runtimePlatform": ["macOS 13 or later", "Windows"],
         "license": "https://github.com/ensomniac/codex-ui/blob/main/LICENSE",
         "isAccessibleForFree": true
       }
     </script>
     <link rel="canonical" href="https://ensomniac.github.io/codex-ui/" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="style.css?v=2.1.1&amp;rev=chrome-1" />
-    <script src="site.js?v=2.1.1&amp;rev=chrome-1" defer></script>
+    <link rel="stylesheet" href="style.css?v=2.2.0&amp;rev=chrome-1" />
+    <script src="site.js?v=2.2.0&amp;rev=chrome-1" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -66,7 +66,7 @@
           class="release-link"
           href="https://github.com/ensomniac/codex-ui/releases/latest"
           >Open source <span aria-hidden="true">·</span>
-          <span data-version>2.1.1</span> <span aria-hidden="true">↗</span></a
+          <span data-version>2.2.0</span> <span aria-hidden="true">↗</span></a
         >
         <h1 id="hero-title">Desktop control<br />for your agent.</h1>
         <p class="hero-description">
@@ -84,7 +84,7 @@
           >
         </div>
         <p class="hero-note">
-          macOS 13+ · Apple Silicon and Intel · MIT license
+          macOS 13+ · Windows · MIT license
         </p>
       </section>
 
@@ -279,9 +279,9 @@
         <div class="shell install-layout">
           <div class="section-intro">
             <p class="overline">Get started</p>
-            <h2 id="install-title">Ready for your Mac.</h2>
+            <h2 id="install-title">Install codex-ui.</h2>
             <p>
-              Run the installer in Terminal. It supplies uv and an isolated
+              Use Terminal on Mac or PowerShell on Windows. The installer supplies uv and an isolated
               Python runtime, then installs the latest stable release.
             </p>
             <p class="supporting">
@@ -320,6 +320,9 @@
                 data-tab="brew"
               >
                 Homebrew
+              </button>
+              <button id="tab-windows" type="button" role="tab" aria-selected="false" aria-controls="panel-windows" tabindex="-1" data-tab="windows">
+                Windows
               </button>
               <button
                 id="tab-uv"
@@ -384,13 +387,18 @@ brew install ensomniac/codex-ui/codex-ui</code></pre>
                   </button>
                 </div>
               </section>
+              <section class="install-panel" id="panel-windows" aria-labelledby="tab-windows">
+                <h3 class="recipe-title">Windows PowerShell</h3>
+                <pre><code id="install-windows">irm https://raw.githubusercontent.com/ensomniac/codex-ui/main/install.ps1 | iex</code></pre>
+                <div class="recipe-bottom"><span>Run in PowerShell</span><button class="copy-button" type="button" data-copy="install-windows" hidden>Copy command</button></div>
+              </section>
               <section
                 class="install-panel"
                 id="panel-uv"
                 aria-labelledby="tab-uv"
               >
                 <h3 class="recipe-title">uv</h3>
-                <pre><code id="install-uv">uv tool install 'https://github.com/ensomniac/codex-ui/releases/download/v2.1.1/ensomniac_codex_ui-2.1.1-py3-none-any.whl'</code></pre>
+                <pre><code id="install-uv">uv tool install 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac_codex_ui-2.2.0-py3-none-any.whl'</code></pre>
                 <div class="recipe-bottom">
                   <span>Requires uv</span
                   ><button
@@ -409,7 +417,7 @@ brew install ensomniac/codex-ui/codex-ui</code></pre>
                 aria-labelledby="tab-npm"
               >
                 <h3 class="recipe-title">npm</h3>
-                <pre><code id="install-npm">npm install -g 'https://github.com/ensomniac/codex-ui/releases/download/v2.1.1/ensomniac-codex-ui-2.1.1.tgz'</code></pre>
+                <pre><code id="install-npm">npm install -g 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac-codex-ui-2.2.0.tgz'</code></pre>
                 <div class="recipe-bottom">
                   <span>Node 18+ and uv or Python 3.11+</span
                   ><button
@@ -534,7 +542,7 @@ codex-ui skill install</code></pre>
       >
         <div class="platforms">
           <p class="overline">Platform support</p>
-          <h2>Mac today.<br />More desktops ahead.</h2>
+          <h2>Supported desktops</h2>
           <dl class="platform-list">
             <div>
               <dt>macOS 13+</dt>
@@ -542,7 +550,7 @@ codex-ui skill install</code></pre>
             </div>
             <div>
               <dt>Windows</dt>
-              <dd>Planned <span>Native desktop backend</span></dd>
+              <dd>Available <span>x64 and ARM64</span></dd>
             </div>
             <div>
               <dt>Linux</dt>
@@ -550,9 +558,7 @@ codex-ui skill install</code></pre>
             </div>
           </dl>
           <p class="supporting">
-            Installation, schemas, skills and upgrades already work on Windows
-            and Linux. Native desktop control is the next step. Every new
-            platform must include a tested upgrade path.
+            Linux supports installation, schema discovery, plan checks, skills and upgrades.
           </p>
           <a
             class="text-link"
