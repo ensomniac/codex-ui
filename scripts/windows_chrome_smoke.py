@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 import time
 
+from PIL import ImageGrab
+
 from codex_ui.backends.windows import accessibility as ax, desktop, input
 
 
@@ -55,6 +57,10 @@ def main():
                 assert dom["result"]["dom"]["roots"][0]["text"].startswith("Activated 1 time"), dom
                 assert not any(n.data["id"] == "tab-console" for n in ax.nodes(window.window_id))
             except BaseException:
+                if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+                    grab = ImageGrab.grab(all_screens=True)
+                    grab.thumbnail((1024, 768))
+                    grab.save(args.evidence / "runner-desktop.png")
                 if not any(n.data["id"] == "tab-console" for n in ax.nodes(window.window_id)) and desktop.gui.GetForegroundWindow() == window.window_id:
                     input.chord("ctrl+shift+j")
                     time.sleep(1)

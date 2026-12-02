@@ -96,13 +96,18 @@ def focus(window):
     current = win32api.GetCurrentThreadId()
     foreground = gui.GetForegroundWindow()
     other = win32process.GetWindowThreadProcessId(foreground)[0] if foreground else 0
-    attached = other and other != current and user32.AttachThreadInput(current, other, True)
+    target_thread = win32process.GetWindowThreadProcessId(hwnd)[0]
+    attached = []
     try:
+        for thread in dict.fromkeys((other, target_thread)):
+            if thread and thread != current and user32.AttachThreadInput(current, thread, True):
+                attached.append(thread)
         user32.BringWindowToTop(hwnd)
+        user32.SetActiveWindow(hwnd)
         user32.SetForegroundWindow(hwnd)
     finally:
-        if attached:
-            user32.AttachThreadInput(current, other, False)
+        for thread in reversed(attached):
+            user32.AttachThreadInput(current, thread, False)
     for _ in range(20):
         if gui.GetForegroundWindow() == hwnd:
             return
