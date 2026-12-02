@@ -50,3 +50,9 @@ try {
 Start-Process DisplaySwitch.exe -ArgumentList '/extend'
 Start-Sleep -Seconds 3
 Get-PnpDevice -Class Display | Format-Table Status,FriendlyName -AutoSize
+
+# Use the upstream release only in this disposable display fixture.
+$scaleTool = Join-Path $dir 'SetDpi.exe'
+Fetch-Verified 'https://github.com/imniko/SetDPI/releases/download/v1.0/SetDpi.exe' $scaleTool '31f9a42027c8f936c114e4c200f05b0677affa93ab035801c0c2ab02fbf7dba1'
+& $scaleTool 150 2
+Start-Sleep -Seconds 2

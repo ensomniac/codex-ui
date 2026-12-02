@@ -56,6 +56,11 @@ def displays():
             for i, (secondary, _, _, handle, rect) in enumerate(sorted(rows), 1)]
 
 
+def app_name(path):
+    name = Path(path).stem
+    return {"chrome": "Google Chrome", "msedge": "Microsoft Edge"}.get(name.lower(), name)
+
+
 def process_app(pid):
     try:
         handle = win32api.OpenProcess(0x1000, False, pid)
@@ -67,8 +72,7 @@ def process_app(pid):
             path = buffer.value
         finally:
             handle.Close()
-        name = Path(path).stem
-        return {"chrome": "Google Chrome", "msedge": "Microsoft Edge"}.get(name.lower(), name)
+        return app_name(path)
     except (OSError, win32api.error):
         return ""
 

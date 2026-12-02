@@ -21,6 +21,25 @@ def main():
     desktop.enable_dpi()
     args.evidence.mkdir(parents=True, exist_ok=True)
     url = (Path(__file__).resolve().parents[1] / "examples/playground.html").as_uri()
+    if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+        # Use the default browser profile only on the disposable test host.
+        initial = subprocess.Popen([args.chrome, "--no-first-run", "--no-default-browser-check", "about:blank"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            deadline = time.monotonic() + 20
+            while not any(w.app == "Google Chrome" for w in desktop.windows()) and time.monotonic() < deadline:
+                time.sleep(.1)
+            opened = subprocess.run(["codex-ui", "open", url, "--application", args.chrome, "--wait", "10"],
+                                    capture_output=True, text=True, timeout=20)
+            assert opened.returncode == 0, (opened.stdout, opened.stderr)
+            opened_window = json.loads(opened.stdout)["target"]["window"]
+            deadline = time.monotonic() + 8
+            while "codex-ui Playground" not in desktop.gui.GetWindowText(opened_window["window_id"]) and time.monotonic() < deadline:
+                time.sleep(.08)
+            assert "codex-ui Playground" in desktop.gui.GetWindowText(opened_window["window_id"])
+        finally:
+            subprocess.run(["taskkill", "/PID", str(initial.pid), "/T", "/F"], capture_output=True)
+            initial.wait(timeout=15)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         proc = subprocess.Popen([args.chrome, "--user-data-dir=" + profile, "--no-first-run",
                                  "--no-default-browser-check", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

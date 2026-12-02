@@ -15,7 +15,7 @@ import win32gui as gui
 
 from ...conditions import wait_for
 from ...plans import run_steps
-from ...models import NoMatchError, Rect, ResolvedTarget, TargetSpec, UIControlError
+from ...models import NoMatchError, Rect, ResolvedTarget, UIControlError
 from ..common import (capture_pixel_to_screen, filter_windows, ocr_text_matches, point_from_args,
                       read_ocr, select_occurrence, target_from_args, target_from_mapping)
 from . import accessibility as ax, desktop, input
@@ -190,9 +190,19 @@ def execute(args):
             session.checkpoint()
             subprocess.Popen([app, args.url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(max(0, args.wait))
-            target = resolve(TargetSpec(frontmost=True), session)
-            if target.window.app.casefold() not in (Path(app).stem.casefold(), args.application.casefold()):
-                raise UIControlError("The requested application did not acquire foreground focus")
+            deadline = time.monotonic() + 2
+            expected = desktop.app_name(app).casefold()
+            while True:
+                session.checkpoint()
+                foreground = gui.GetForegroundWindow()
+                window = next((w for w in desktop.windows() if w.window_id == foreground
+                               and w.app.casefold() == expected), None)
+                if window:
+                    target = ResolvedTarget(window)
+                    break
+                if time.monotonic() >= deadline:
+                    raise UIControlError("The requested application did not acquire foreground focus")
+                time.sleep(.05)
             return {"url": args.url, "application": args.application, "target": target.to_json(), "collision_pauses": session.pauses}
         spec = target_from_mapping(plan.get("target")) if plan else target_from_args(args)
         target = resolve(spec, session)

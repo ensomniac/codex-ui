@@ -32,6 +32,7 @@ def main():
             raise AssertionError(f"{argv}: {run.stdout} {run.stderr}")
         return json.loads(run.stdout)
 
+    ctypes.windll.user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
     if options.extended and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
         # Make screen pixels on the second monitor negative, as on a desktop
         # with the external monitor placed to the left of the primary.
@@ -65,7 +66,7 @@ def main():
         plan = {"schema_version": 1, "target": {"window_id": hwnd}, "actions": [
             {"type": "press", "name": "Message", "role": "text_field"},
             {"type": "key", "chord": "ctrl+a"}, {"type": "type", "text": text},
-            {"type": "press", "role": "button", "name": "Activate demo"}]}
+            {"type": "click_text", "role": "button", "text": "Activate demo"}]}
         cli("run", "--plan", json.dumps(plan), "--capture-after")
         cli("wait-for", *target, "--name", "Activated 1 - " + text)
         shot = cli("capture", *target, "--format", "png", "--label", "native-playground")["capture"]
@@ -118,6 +119,7 @@ def main():
             assert len(screens) >= 2, screens
             if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
                 assert any(s["rect_points"]["x"] < 0 for s in screens), screens
+            scales = set()
             for index, screen in enumerate(screens, 3):
                 cli("window-set", *target, "--preset", "center", "--display", screen["index"])
                 sidecar = cli("capture", *target, "--format", "png", "--label", "display-" + str(screen["index"]))["capture"]
@@ -131,8 +133,14 @@ def main():
                 py = dest["y"] - geometry["y"] + dest["height"] // 2
                 cli("click", *target, "--capture", sidecar["path"], "--pixel", px, py)
                 cli("wait-for", *target, "--name", f"Activated {index} - " + text)
-                print(f"Verified monitor {screen['index']} at {geometry} and window DPI {ctypes.windll.user32.GetDpiForWindow(hwnd)}")
+                scale = ctypes.c_int()
+                handle = ctypes.c_void_p(int(win32api.MonitorFromWindow(hwnd)))
+                assert ctypes.windll.shcore.GetScaleFactorForMonitor(handle, ctypes.byref(scale)) == 0
+                scales.add(scale.value)
+                print(f"Verified {scale.value}% monitor {screen['index']} at {geometry} and window DPI {ctypes.windll.user32.GetDpiForWindow(hwnd)}")
                 assert win32api.GetCursorPos() == pointer
+            if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+                assert len(scales) >= 2, f"Expected mixed display scales, got {scales}"
         failure = cli("run", "--plan", json.dumps({**plan, "actions": [
             {"type": "move", "at": [120, 120]}, {"type": "press", "name": "missing"}]}), success=False)
         assert failure["schema_version"] == 1 and win32api.GetCursorPos() == pointer
