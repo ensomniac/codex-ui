@@ -109,15 +109,15 @@ $manifest = Join-Path $dir 'codex-ui-winget.yaml'
 Invoke-WebRequest ($release.assets | Where-Object name -eq 'codex-ui-winget.yaml').browser_download_url -OutFile $manifest
 $previousManifest = $previous.assets | Where-Object name -eq 'codex-ui-winget.yaml'
 $winGetCli = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\codex-ui.exe'
-$operation = 'install'
 if ($previousManifest) {
     $priorManifest = Join-Path $dir 'previous-winget.yaml'
     Invoke-WebRequest $previousManifest.browser_download_url -OutFile $priorManifest
     winget install --manifest $priorManifest --dependency-source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
     if ($LASTEXITCODE) { throw "Previous WinGet installation returned $LASTEXITCODE" }
     Verify-Upgrade $winGetCli
-    $operation = 'upgrade'
+    winget upgrade --manifest $manifest --accept-package-agreements --accept-source-agreements --disable-interactivity
+} else {
+    winget install --manifest $manifest --dependency-source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
 }
-winget $operation --manifest $manifest --dependency-source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
-if ($LASTEXITCODE) { throw "WinGet $operation returned $LASTEXITCODE" }
+if ($LASTEXITCODE) { throw "WinGet returned $LASTEXITCODE" }
 Verify-CLI $winGetCli
