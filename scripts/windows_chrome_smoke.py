@@ -1,6 +1,7 @@
 """Exercise existing-session Chrome, using an isolated interactive playground profile."""
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -29,16 +30,34 @@ def main():
                 time.sleep(.2)
             assert len(wins) == 1, [(w.app, w.title) for w in desktop.windows()]
             window = wins[0]
-            desktop.focus(window)
-            for panel in ("page", "console"):
-                if panel == "console":
-                    input.chord("ctrl+shift+j")
-                time.sleep(1.2)
+            env = {**os.environ, "CODEX_UI_SCREENSHOTS": str(args.evidence), "CODEX_UI_DEBUG": "1",
+                   "PYTHONIOENCODING": "utf-8"}
+            target = ["--chrome-url", "codex-ui/examples/playground.html"]
+
+            def cli(command, *argv):
+                run = subprocess.run(["codex-ui", command, *target, *argv], capture_output=True,
+                                     encoding="utf-8", env=env, timeout=75)
+                if run.returncode:
+                    raise AssertionError(f"{command}: {run.stdout} {run.stderr}")
+                return json.loads(run.stdout)
+
+            try:
+                cli("press", "--role", "button", "--name", "Activate demo")
+                cli("wait-for", "--contains", "--name", "Activated 1 time")
+                cli("capture", "--label", "browser-playground", "--format", "png")
+                result = cli("chrome-eval", "--keep-open", "(console.warn('codex-ui browser evidence'), document.title)")
+                assert result["result"]["value"] == "codex-ui Playground", result
+                output = cli("chrome-console", "--level", "warning", "--search", "codex-ui browser evidence")
+                assert output["result"]["matched_count"] == 1, output
+                input.chord("f12")
+                time.sleep(.4)
+                dom = cli("chrome-dom", "--selector", "#result")
+                assert dom["result"]["dom"]["roots"][0]["text"].startswith("Activated 1 time"), dom
+                assert not any(n.data["id"] == "tab-console" for n in ax.nodes(window.window_id))
+            finally:
                 rows = ax.nodes(window.window_id)
-                (args.evidence / (panel + "-uia.json")).write_text(json.dumps([
+                (args.evidence / "browser-uia.json").write_text(json.dumps([
                     {**n.data, "native_role": n.native_role, "depth": n.depth} for n in rows], indent=1), encoding="utf-8")
-            input.chord("f12")
-            print("Chrome playground and developer tools inspected", flush=True)
         finally:
             subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL)

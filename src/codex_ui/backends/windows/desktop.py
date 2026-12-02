@@ -107,7 +107,18 @@ def focus(window):
         if gui.GetForegroundWindow() == hwnd:
             return
         time.sleep(.025)
-    raise UIControlError("Windows did not grant foreground focus to the selected window")
+    # Windows unlocks foreground activation on an Alt transition. Retry once,
+    # then require the real foreground HWND before issuing target input.
+    from . import input
+    input.send([input.key(18), input.key(18, flags=2)])
+    user32.SetForegroundWindow(hwnd)
+    for _ in range(20):
+        if gui.GetForegroundWindow() == hwnd:
+            return
+        time.sleep(.025)
+    fg = gui.GetForegroundWindow()
+    raise UIControlError(f"Windows denied foreground focus to {hwnd}; foreground HWND {fg}, "
+                         f"class {gui.GetClassName(fg) if fg else 'none'}")
 
 
 def layout(window, args):

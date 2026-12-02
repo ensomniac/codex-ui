@@ -3,7 +3,7 @@
   "target": {"chrome_url": "codex-ui/examples/playground.html"},
   "actions": [
     {"type": "press", "role": "button", "name": "Activate demo"},
-    {"type": "wait", "seconds": 0.2},
+    {"type": "wait_for", "name": "Activated", "contains": true},
     {"type": "capture", "label": "playground-activated"}
   ]
 }
