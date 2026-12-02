@@ -8,6 +8,7 @@ import tempfile
 import time
 
 from PIL import ImageGrab
+import win32clipboard as clipboard
 
 from codex_ui.backends.windows import accessibility as ax, desktop, input
 
@@ -44,9 +45,25 @@ def main():
                 return json.loads(run.stdout)
 
             try:
+                subprocess.run([args.chrome, "--user-data-dir=" + profile, "about:blank"], check=True,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+                deadline = time.monotonic() + 8
+                while "codex-ui Playground" in desktop.gui.GetWindowText(window.window_id) and time.monotonic() < deadline:
+                    time.sleep(.08)
+                assert "codex-ui Playground" not in desktop.gui.GetWindowText(window.window_id)
+                selected = cli("focus")["target"]["chrome_tab"]
+                assert selected["url"] == url and selected["tab_index"] != selected["active_tab_index"], selected
                 cli("press", "--role", "button", "--name", "Activate demo")
                 cli("wait-for", "--contains", "--name", "Activated 1 time")
                 cli("capture", "--label", "browser-playground", "--format", "png")
+                fmt = clipboard.RegisterClipboardFormat("codex-ui-acceptance-binary")
+                clipboard.OpenClipboard(window.window_id)
+                try:
+                    clipboard.EmptyClipboard()
+                    clipboard.SetClipboardData(clipboard.CF_UNICODETEXT, "Clipboard before inspection")
+                    clipboard.SetClipboardData(fmt, b"binary\x00state\xff")
+                finally:
+                    clipboard.CloseClipboard()
                 result = cli("chrome-eval", "--keep-open", "(console.warn('codex-ui browser evidence'), document.title)")
                 assert result["result"]["value"] == "codex-ui Playground", result
                 output = cli("chrome-console", "--level", "warning", "--search", "codex-ui browser evidence")
@@ -55,6 +72,12 @@ def main():
                 time.sleep(.4)
                 dom = cli("chrome-dom", "--selector", "#result")
                 assert dom["result"]["dom"]["roots"][0]["text"].startswith("Activated 1 time"), dom
+                clipboard.OpenClipboard(window.window_id)
+                try:
+                    assert clipboard.GetClipboardData(clipboard.CF_UNICODETEXT) == "Clipboard before inspection"
+                    assert clipboard.GetClipboardData(fmt).startswith(b"binary\x00state\xff")
+                finally:
+                    clipboard.CloseClipboard()
                 assert not any(n.data["id"] == "tab-console" for n in ax.nodes(window.window_id))
             except BaseException:
                 if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":

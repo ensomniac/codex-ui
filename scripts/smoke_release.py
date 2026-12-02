@@ -130,6 +130,10 @@ def main() -> None:
         assert run([command, "--version"], env).strip() == f"codex-ui {version}"
         assert not json.loads(run([command, "upgrade", "--check"], env))["update_available"]
         assert json.loads(run([command, "capabilities"], env))["lifecycle"]["upgrade"]
+        if not args.candidate and sys.platform == "win32":
+            result = run([sys.executable, str(Path(__file__).with_name("windows_desktop_smoke.py")),
+                          "--cli", command, "--evidence", str(root / "desktop-evidence")], env)
+            print(result.strip())
         print(json.dumps({"ok": True, "platform": sys.platform, "from_version": prior_version,
                           "installed_release": version, "fresh_install": True,
                           "synthetic_candidate": bool(args.candidate), "actual_upgrade": True}))
