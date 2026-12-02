@@ -3,7 +3,7 @@ class CodexUi < Formula
   desc "Native desktop control for agents"
   homepage "https://ensomniac.github.io/codex-ui/"
   url "https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/ensomniac_codex_ui-2.2.1-py3-none-any.whl", using: :nounzip
-  sha256 "525634e9314074a3019637648709cead56114a016968fcf69937aa0b34b40bee"
+  sha256 "538d506db5c93fae831c6f6134ea799a2506c147dde2062af9a9a94f05573aef"
   version "2.2.1"
   license "MIT"
   depends_on :macos

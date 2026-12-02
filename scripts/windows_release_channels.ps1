@@ -59,7 +59,7 @@ $env:CODEX_UI_NODE_RUNTIME = Join-Path $dir 'node-runtime'
 $oldTarball = ($previous.assets | Where-Object name -like '*.tgz').browser_download_url
 npm.cmd install --global --prefix $npmDir $oldTarball
 if ($LASTEXITCODE) { throw 'Previous npm release installation failed' }
-Verify-Upgrade (Join-Path $npmDir 'codex-ui.cmd')
+Verify-Upgrade (Join-Path $npmDir 'codex-ui.cmd') (Join-Path $env:CODEX_UI_NODE_RUNTIME 'Scripts\python.exe')
 $tarball = ($release.assets | Where-Object name -eq "ensomniac-codex-ui-$version.tgz").browser_download_url
 npm.cmd install --global --prefix $npmDir $tarball
 if ($LASTEXITCODE) { throw 'npm installation failed' }
