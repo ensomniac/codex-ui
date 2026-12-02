@@ -93,6 +93,15 @@ def focus(window):
         gui.ShowWindow(hwnd, con.SW_RESTORE)
     if gui.GetForegroundWindow() == hwnd:
         return
+    foreground = gui.GetForegroundWindow()
+    if foreground and gui.GetClassName(foreground) == "Windows.UI.Core.CoreWindow":
+        owner = process_app(win32process.GetWindowThreadProcessId(foreground)[1]).lower()
+        if owner in ("searchhost", "startmenuexperiencehost"):
+            # The shell flyout retains activation even when the requested app
+            # is visible behind it. Escape dismisses only that verified flyout.
+            from . import input
+            input.chord("escape")
+            time.sleep(.18)
     current = win32api.GetCurrentThreadId()
     foreground = gui.GetForegroundWindow()
     other = win32process.GetWindowThreadProcessId(foreground)[0] if foreground else 0
