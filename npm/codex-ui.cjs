@@ -25,7 +25,7 @@ function main() {
   const base = process.env.CODEX_UI_NODE_RUNTIME || path.join(os.homedir(), '.local/share/codex-ui/npm-runtime');
   const runtime = runtimePaths(base);
   const hasRuntime = fs.existsSync(runtime.cli);
-  const installed = hasRuntime ? spawnSync(runtime.cli, ['--version'], {encoding: 'utf8'}).stdout?.trim().split(' ').pop() : null;
+  const installed = hasRuntime ? spawnSync(runtime.python, ['-I', '-m', 'codex_ui', '--version'], {encoding: 'utf8'}).stdout?.trim().split(' ').pop() : null;
   const newerBridge = installed && version.localeCompare(installed, undefined, {numeric: true}) > 0;
   if (!hasRuntime || newerBridge) {
     fs.mkdirSync(path.dirname(base), {recursive: true});
@@ -48,7 +48,7 @@ function main() {
       checked(uv, ['pip', 'install', '--python', runtime.python, wheel]);
     }
   }
-  const result = invoke(runtime.cli, process.argv.slice(2));
+  const result = invoke(runtime.python, ['-I', '-m', 'codex_ui', ...process.argv.slice(2)]);
   if (result.error) throw result.error;
   return result.status ?? 1;
 }

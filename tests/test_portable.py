@@ -134,6 +134,11 @@ class LifecycleTests(unittest.TestCase):
             self.assertEqual(Path(result["backup"]).read_text(), "Local customization")
             self.assertIn("codex-ui", (target / "SKILL.md").read_text())
             self.assertIsNone(skills.install("generic", str(target))["backup"])
+            changed = "Second customization with Unicode Δ".encode()
+            (target / "SKILL.md").write_bytes(changed)
+            next_backup = Path(skills.install("generic", str(target))["backup"])
+            self.assertEqual(next_backup.read_bytes(), changed)
+            self.assertEqual(Path(result["backup"]).read_text(), "Local customization")
 
 
 if __name__ == "__main__":

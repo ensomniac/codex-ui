@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import time
 import traceback
 from typing import Any
@@ -59,6 +60,18 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
 
 def main(arguments: list[str] | None = None) -> int:
     started = time.perf_counter()
+    if sys.platform == "win32":
+        import subprocess
+        from .windows_updates import active_python
+        try:
+            python = active_python()
+            if python:
+                argv = sys.argv[1:] if arguments is None else arguments
+                return subprocess.call([str(python), "-I", "-m", "codex_ui", *argv])
+        except (OSError, RuntimeError) as exc:
+            print(json.dumps({"ok": False, "schema_version": SCHEMA_VERSION, "version": __version__,
+                              "command": None, "error": {"type": type(exc).__name__, "message": str(exc)}}))
+            return 1
     args = build_parser().parse_args(arguments)
     output: dict[str, Any] = {"ok": True, "command": args.command, "version": __version__,
                               "schema_version": SCHEMA_VERSION}

@@ -20,6 +20,7 @@ def main():
     args.add_argument("--evidence", required=True, type=Path)
     args.add_argument("--cli", default="codex-ui")
     args.add_argument("--extended", action="store_true", help="Require and exercise a second native display")
+    args.add_argument("--ocr", action="store_true", help="Require a click on a painted label through Tesseract")
     options = args.parse_args()
     evidence = options.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
@@ -80,7 +81,8 @@ def main():
         cli("wait-for", *target, "--name", "Activated 2 - " + text)
         cli("move", *target, "--normalized", .2, .2)
         cli("double-click", *target, "--window-point", 40, 60)
-        cli("scroll", *target, "--delta-y", -120)
+        scroll = cli("scroll", *target, "--delta-y", -120)["result"]
+        assert scroll["delta_y"] == -120 and scroll["delta_x"] == 0 and len(scroll["screen_point"]) == 2
         cli("drag", *target, "--from", 110, 125, "--to", 140, 125)
         assert win32api.GetCursorPos() == pointer
         # An independent assistive input event exercises the same quiet-period
@@ -141,6 +143,13 @@ def main():
                 assert win32api.GetCursorPos() == pointer
             if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
                 assert len(scales) >= 2, f"Expected mixed display scales, got {scales}"
+        if options.ocr:
+            cli("window-set", *target, "--preset", "center", "--display", 1)
+            clicked = cli("click-text", "Confirm", *target)["result"]
+            assert clicked["method"] == "ocr" and Path(clicked["capture"]["path"]).is_file(), clicked
+            cli("wait-for", *target, "--name", "OCR activated")
+            assert win32api.GetCursorPos() == pointer
+            print("Verified OCR against a painted control and observed its click handler.")
         failure = cli("run", "--plan", json.dumps({**plan, "actions": [
             {"type": "move", "at": [120, 120]}, {"type": "press", "name": "missing"}]}), success=False)
         assert failure["schema_version"] == 1 and win32api.GetCursorPos() == pointer

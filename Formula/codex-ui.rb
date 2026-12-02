@@ -2,9 +2,9 @@
 class CodexUi < Formula
   desc "Native desktop control for agents"
   homepage "https://ensomniac.github.io/codex-ui/"
-  url "https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac_codex_ui-2.2.0-py3-none-any.whl", using: :nounzip
-  sha256 "f87f54d05fdc88679959c92acdf270596024a198d79dd88da14b2dc6671d9135"
-  version "2.2.0"
+  url "https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/ensomniac_codex_ui-2.2.1-py3-none-any.whl", using: :nounzip
+  sha256 "e62985addd4e0939089f0fedfb96b7ff4b07faea1b00e240cc7414afa31c6c6a"
+  version "2.2.1"
   license "MIT"
   depends_on :macos
   on_macos do
@@ -50,7 +50,7 @@ class CodexUi < Formula
     resources.each do |r|
       r.stage { wheel_dir.install Dir["*.whl"] }
     end
-    wheel_dir.install buildpath/"ensomniac_codex_ui-2.2.0-py3-none-any.whl"
+    wheel_dir.install buildpath/"ensomniac_codex_ui-2.2.1-py3-none-any.whl"
     system Formula["uv"].opt_bin/"uv", "pip", "install", "--offline", "--no-deps", "--python", libexec/"bin/python", *Dir[wheel_dir/"*.whl"]
     (bin/"codex-ui").write <<~SH
       #!/bin/sh
@@ -60,7 +60,7 @@ class CodexUi < Formula
   end
 
   test do
-    assert_match "codex-ui 2.2.0", shell_output("#{bin}/codex-ui --version")
+    assert_match "codex-ui 2.2.1", shell_output("#{bin}/codex-ui --version")
     assert_match '"desktop_supported": true', shell_output("#{bin}/codex-ui capabilities")
   end
 end

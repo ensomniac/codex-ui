@@ -135,6 +135,12 @@ def upgrade(*, check: bool = False) -> dict:
             if len(data) > 32 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != digest[7:]:
                 raise UIControlError("Release wheel checksum mismatch")
             wheel.write_bytes(data)
+            if sys.platform == "win32" and Path(sys.argv[0]).name.lower() in ("codex-ui", "codex-ui.exe", "codex-ui-script.py"):
+                # pip and some npm bridges keep Scripts/codex-ui.exe open for
+                # the entire command. Preserve it and switch runtimes atomically.
+                from .windows_updates import install_runtime
+                install_runtime(wheel, latest)
+                return {**result, "updated": True, "installed_version": latest}
             run_installer(upgrade_command(method, str(wheel)))
     verify_installed_version(latest, method)
     result.update(updated=True, installed_version=latest)

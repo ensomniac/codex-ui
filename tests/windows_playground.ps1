@@ -18,8 +18,20 @@ $activate.SetBounds(24, 78, 140, 40)
 $result = New-Object Windows.Forms.Label
 $result.Text = 'Ready'
 $result.SetBounds(24, 150, 390, 45)
+$painted = New-Object Windows.Forms.PictureBox
+$painted.SetBounds(190, 78, 170, 48)
+$painted.AccessibleName = 'Painted control'
+$bitmap = New-Object Drawing.Bitmap(170, 48)
+$graphics = [Drawing.Graphics]::FromImage($bitmap)
+$graphics.Clear([Drawing.Color]::White)
+$font = New-Object Drawing.Font('Arial', 20, [Drawing.FontStyle]::Bold)
+$graphics.DrawString('Confirm', $font, [Drawing.Brushes]::Black, 5, 5)
+$graphics.Dispose()
+$font.Dispose()
+$painted.Image = $bitmap
+$painted.Add_Click({ $result.Text = 'OCR activated' })
 $script:count = 0
 $activate.Add_Click({ $script:count++; $result.Text = "Activated $script:count - " + $field.Text })
-$form.Controls.AddRange(@($field, $activate, $result))
+$form.Controls.AddRange(@($field, $activate, $result, $painted))
 $form.Add_Shown({ $form.Activate(); $field.Focus() })
 [Windows.Forms.Application]::Run($form)
