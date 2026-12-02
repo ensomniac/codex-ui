@@ -20,6 +20,7 @@ classifiers = [
   "Topic :: Desktop Environment",
 ]
 dependencies = [
+  "fastjsonschema>=2.21,<3",
   "comtypes>=1.4.11,<2; sys_platform == 'win32'",
   "pywin32>=311; sys_platform == 'win32'",
   "Pillow>=11; sys_platform == 'win32'",

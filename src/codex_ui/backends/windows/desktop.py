@@ -40,7 +40,11 @@ def process_app(pid):
     try:
         handle = win32api.OpenProcess(0x1000, False, pid)
         try:
-            path = win32process.GetProcessImageFileName(handle)
+            buffer = ctypes.create_unicode_buffer(32768)
+            size = ctypes.c_uint(len(buffer))
+            if not ctypes.windll.kernel32.QueryFullProcessImageNameW(ctypes.c_void_p(int(handle)), 0, buffer, ctypes.byref(size)):
+                return ""
+            path = buffer.value
         finally:
             handle.Close()
         name = Path(path).stem

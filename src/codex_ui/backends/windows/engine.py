@@ -1,7 +1,6 @@
 """Dispatch public commands within one visible, coordinated desktop session."""
 import argparse
 from dataclasses import replace
-import json
 from pathlib import Path
 import platform
 import shutil
@@ -155,7 +154,7 @@ def plan_action(row):
     defaults = dict(contains=False, role=None, element_occurrence=None, duration=.4, at=None,
                     button="left", count=1, delta_x=0, margin=0, size=None, position=None,
                     preset=None, display=None, bounds=None, allow_partial=False, allow_constrained=False,
-                    label=None, timeout=5, state="present")
+                    label=None, seconds=0, timeout=5, state="present")
     names = {"from": "start", "to": "end", "occurrence": "element_occurrence"}
     defaults.update({names.get(k, k): v for k, v in row.items() if k != "type"})
     return argparse.Namespace(command=cmd, **defaults)
@@ -170,12 +169,7 @@ def execute(args):
     if not screens:
         raise UIControlError("No interactive display. Sign in to the Windows desktop")
     control = cmd not in ("inspect", "wait-for", "windows", "displays", "capture") or getattr(args, "focus", False)
-    plan = None
-    if cmd == "run":
-        raw = Path(args.plan_file).read_text(encoding="utf-8-sig") if args.plan_file else args.plan
-        plan = json.loads(raw)
-        if not isinstance(plan, dict) or plan.get("schema_version") != 1 or not isinstance(plan.get("actions"), list) or not plan["actions"]:
-            raise UIControlError("Expected a schema_version 1 plan with a nonempty actions array")
+    plan = args.validated_plan if cmd == "run" else None
     with Session(screens[0].rect, control or bool(getattr(args, "chrome_url", None))) as session:
         if cmd == "displays":
             return {"displays": [s.to_json() for s in screens]}

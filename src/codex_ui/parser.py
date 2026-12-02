@@ -208,6 +208,7 @@ def build_parser() -> argparse.ArgumentParser:
     plan_group = run.add_mutually_exclusive_group(required=True)
     plan_group.add_argument("--plan", help="Inline JSON object")
     plan_group.add_argument("--plan-file", help="Path to a JSON plan")
+    run.add_argument("--check", action="store_true", help="Validate every action without accessing the desktop")
     run.add_argument("--capture-after", action="store_true")
     subparsers.add_parser("capabilities", help="Report backend support without touching the desktop")
     schema = subparsers.add_parser("schema", help="Print the machine-readable command reference")

@@ -13,12 +13,13 @@ ROOT = Path(__file__).resolve().parents[1]
 def main() -> None:
     wheel = ROOT / f"dist/ensomniac_codex_ui-{__version__}-py3-none-any.whl"
     resources = []
-    for package in ("pyobjc-core", "pyobjc-framework-Cocoa", "pyobjc-framework-Quartz",
+    for package in ("fastjsonschema", "pyobjc-core", "pyobjc-framework-Cocoa", "pyobjc-framework-Quartz",
                     "pyobjc-framework-ApplicationServices", "pyobjc-framework-CoreText"):
         version = importlib.metadata.version(package)
         with urllib.request.urlopen(f"https://pypi.org/pypi/{package}/{version}/json", timeout=30) as response:
             data = json.load(response)
-        asset = next(row for row in data["urls"] if "cp312-cp312" in row["filename"] and "universal2.whl" in row["filename"])
+        asset = next(row for row in data["urls"] if row["filename"].endswith("py3-none-any.whl") or
+                     ("cp312-cp312" in row["filename"] and "universal2.whl" in row["filename"]))
         resources.append(f'''  resource "{package.lower()}" do
     url "{asset['url']}", using: :nounzip
     sha256 "{asset['digests']['sha256']}"

@@ -47,6 +47,11 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
     if args.command == "skill":
         from .skills import install
         return install(args.agent, args.path)
+    if args.command == "run":
+        from .plans import load_plan
+        args.validated_plan = load_plan(args)
+        if args.check:
+            return {"valid": True, "action_count": len(args.validated_plan["actions"])}
     from .backends.registry import execute
     return execute(args)
 

@@ -1895,6 +1895,9 @@ def execute_plan(plan: dict[str, Any], capture_after: bool) -> dict[str, Any]:
                     allow_partial=bool(action.get("allow_partial", False)),
                     allow_constrained=bool(action.get("allow_constrained", False)),
                 )
+            elif action_type == "wait_for":
+                condition = argparse.Namespace(**{"role": None, "contains": False, "state": "present", "timeout": 5, **action})
+                result = wait_for(condition, lambda: [node.to_json() for node in traverse_ax(target)])
             elif action_type == "wait":
                 seconds = float(action.get("seconds", 0))
                 deadline = time.monotonic() + seconds
@@ -1980,14 +1983,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             "collision_pauses": monitor.pause_count,
         }
     if command == "run":
-        raw = Path(args.plan_file).read_text() if args.plan_file else args.plan
-        try:
-            plan = json.loads(raw)
-        except json.JSONDecodeError as exc:
-            raise UIControlError(f"Invalid JSON plan: {exc}") from exc
-        if not isinstance(plan, dict):
-            raise UIControlError("Plan must be a JSON object")
-        return execute_plan(plan, args.capture_after)
+        return execute_plan(args.validated_plan, args.capture_after)
 
     if command == "capture" and (args.region or args.display):
         if args.region:

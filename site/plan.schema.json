@@ -1,345 +1,378 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://ensomniac.github.io/codex-ui/plan.schema.json",
-  "title": "codex-ui action plan v1",
-  "type": "object",
-  "required": [
-    "schema_version",
-    "target",
-    "actions"
-  ],
-  "additionalProperties": false,
-  "properties": {
-    "schema_version": {
-      "const": 1
-    },
-    "target": {
-      "type": "object",
-      "properties": {
-        "window_id": {
-          "type": "integer"
+    "$id": "https://ensomniac.github.io/codex-ui/plan.schema.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "properties": {
+        "actions": {
+            "items": {
+                "oneOf": [
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "contains": {
+                                "type": "boolean"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "occurrence": {
+                                "minimum": 1,
+                                "type": "integer"
+                            },
+                            "role": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "const": "press"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "name"
+                        ],
+                        "type": "object"
+                    },
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "contains": {
+                                "type": "boolean"
+                            },
+                            "occurrence": {
+                                "minimum": 1,
+                                "type": "integer"
+                            },
+                            "role": {
+                                "type": "string"
+                            },
+                            "text": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "const": "click_text"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "text"
+                        ],
+                        "type": "object"
+                    },
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "at": {
+                                "items": {
+                                    "type": "number"
+                                },
+                                "maxItems": 2,
+                                "minItems": 2,
+                                "type": "array"
+                            },
+                            "button": {
+                                "enum": [
+                                    "left",
+                                    "right"
+                                ]
+                            },
+                            "count": {
+                                "minimum": 1,
+                                "type": "integer"
+                            },
+                            "type": {
+                                "const": "click"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "at"
+                        ],
+                        "type": "object"
+                    },
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "at": {
+                                "items": {
+                                    "type": "number"
+                                },
+                                "maxItems": 2,
+                                "minItems": 2,
+                                "type": "array"
+                            },
+                            "duration": {
+                                "minimum": 0,
+                                "type": "number"
+                            },
+                            "type": {
+                                "const": "move"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "at"
+                        ],
+                        "type": "object"
+                    },
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "duration": {
+                                "minimum": 0,
+                                "type": "number"
+                            },
+                            "from": {
+                                "items": {
+                                    "type": "number"
+                                },
+                                "maxItems": 2,
+                                "minItems": 2,
+                                "type": "array"
+                            },
+                            "to": {
+                                "items": {
+                                    "type": "number"
+                                },
+                                "maxItems": 2,
+                                "minItems": 2,
+                                "type": "array"
+                            },
+                            "type": {
+                                "const": "drag"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "from",
+                            "to"
+                        ],
+                        "type": "object"
+                    },
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "at": {
+                                "items": {
+                                    "type": "number"
+                                },
+                                "maxItems": 2,
+                                "minItems": 2,
+                                "type": "array"
+                            },
+                            "delta_x": {
+                                "type": "number"
+                            },
+                            "delta_y": {
+                                "type": "number"
+                            },
+                            "type": {
+                                "const": "scroll"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "delta_y"
+                        ],
+                        "type": "object"
+                    },
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "text": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "const": "type"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "text"
+                        ],
+                        "type": "object"
+                    },
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "chord": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "const": "key"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "chord"
+                        ],
+                        "type": "object"
+                    },
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "seconds": {
+                                "minimum": 0,
+                                "type": "number"
+                            },
+                            "type": {
+                                "const": "wait"
+                            }
+                        },
+                        "required": [
+                            "type"
+                        ],
+                        "type": "object"
+                    },
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "label": {
+                                "type": "string"
+                            },
+                            "type": {
+                                "const": "capture"
+                            }
+                        },
+                        "required": [
+                            "type"
+                        ],
+                        "type": "object"
+                    },
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "allow_constrained": {
+                                "type": "boolean"
+                            },
+                            "allow_partial": {
+                                "type": "boolean"
+                            },
+                            "bounds": {
+                                "items": {
+                                    "type": "number"
+                                },
+                                "maxItems": 4,
+                                "minItems": 4,
+                                "type": "array"
+                            },
+                            "display": {
+                                "minimum": 1,
+                                "type": "integer"
+                            },
+                            "margin": {
+                                "type": "number"
+                            },
+                            "position": {
+                                "items": {
+                                    "type": "number"
+                                },
+                                "maxItems": 2,
+                                "minItems": 2,
+                                "type": "array"
+                            },
+                            "preset": {
+                                "enum": [
+                                    "maximize",
+                                    "left-half",
+                                    "right-half",
+                                    "top-half",
+                                    "bottom-half",
+                                    "top-left",
+                                    "top-right",
+                                    "bottom-left",
+                                    "bottom-right",
+                                    "center"
+                                ]
+                            },
+                            "size": {
+                                "items": {
+                                    "type": "number"
+                                },
+                                "maxItems": 2,
+                                "minItems": 2,
+                                "type": "array"
+                            },
+                            "type": {
+                                "const": "window_set"
+                            }
+                        },
+                        "required": [
+                            "type"
+                        ],
+                        "type": "object"
+                    },
+                    {
+                        "additionalProperties": false,
+                        "properties": {
+                            "contains": {
+                                "type": "boolean"
+                            },
+                            "name": {
+                                "type": "string"
+                            },
+                            "role": {
+                                "type": "string"
+                            },
+                            "state": {
+                                "enum": [
+                                    "present",
+                                    "enabled",
+                                    "absent"
+                                ]
+                            },
+                            "timeout": {
+                                "minimum": 0,
+                                "type": "number"
+                            },
+                            "type": {
+                                "const": "wait_for"
+                            }
+                        },
+                        "required": [
+                            "type",
+                            "name"
+                        ],
+                        "type": "object"
+                    }
+                ]
+            },
+            "minItems": 1,
+            "type": "array"
         },
-        "app": {
-          "type": "string"
+        "schema_version": {
+            "const": 1
         },
-        "title": {
-          "type": "string"
-        },
-        "chrome_url": {
-          "type": "string"
-        },
-        "frontmost": {
-          "type": "boolean"
-        },
-        "occurrence": {
-          "type": "integer",
-          "minimum": 1
+        "target": {
+            "additionalProperties": false,
+            "properties": {
+                "app": {
+                    "type": "string"
+                },
+                "chrome_url": {
+                    "type": "string"
+                },
+                "frontmost": {
+                    "type": "boolean"
+                },
+                "occurrence": {
+                    "minimum": 1,
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "window_id": {
+                    "type": "integer"
+                }
+            },
+            "type": "object"
         }
-      },
-      "additionalProperties": false
     },
-    "actions": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "oneOf": [
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "name"
-            ],
-            "properties": {
-              "type": {
-                "const": "press"
-              },
-              "name": {
-                "type": "string"
-              },
-              "role": {
-                "type": "string"
-              },
-              "contains": {
-                "type": "boolean"
-              },
-              "occurrence": {
-                "type": "integer",
-                "minimum": 1
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "text"
-            ],
-            "properties": {
-              "type": {
-                "const": "click_text"
-              },
-              "text": {
-                "type": "string"
-              },
-              "role": {
-                "type": "string"
-              },
-              "contains": {
-                "type": "boolean"
-              },
-              "occurrence": {
-                "type": "integer",
-                "minimum": 1
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "at"
-            ],
-            "properties": {
-              "type": {
-                "const": "click"
-              },
-              "at": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "minItems": 2,
-                "maxItems": 2
-              },
-              "count": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "button": {
-                "enum": [
-                  "left",
-                  "right"
-                ]
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "at"
-            ],
-            "properties": {
-              "type": {
-                "const": "move"
-              },
-              "at": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "minItems": 2,
-                "maxItems": 2
-              },
-              "duration": {
-                "type": "number",
-                "minimum": 0
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "from",
-              "to"
-            ],
-            "properties": {
-              "type": {
-                "const": "drag"
-              },
-              "from": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "minItems": 2,
-                "maxItems": 2
-              },
-              "to": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "minItems": 2,
-                "maxItems": 2
-              },
-              "duration": {
-                "type": "number",
-                "minimum": 0
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "delta_y"
-            ],
-            "properties": {
-              "type": {
-                "const": "scroll"
-              },
-              "at": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "minItems": 2,
-                "maxItems": 2
-              },
-              "delta_x": {
-                "type": "number"
-              },
-              "delta_y": {
-                "type": "number"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "text"
-            ],
-            "properties": {
-              "type": {
-                "const": "type"
-              },
-              "text": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "chord"
-            ],
-            "properties": {
-              "type": {
-                "const": "key"
-              },
-              "chord": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "const": "wait"
-              },
-              "seconds": {
-                "type": "number",
-                "minimum": 0
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "const": "capture"
-              },
-              "label": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "const": "window_set"
-              },
-              "position": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "minItems": 2,
-                "maxItems": 2
-              },
-              "size": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "minItems": 2,
-                "maxItems": 2
-              },
-              "bounds": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "minItems": 4,
-                "maxItems": 4
-              },
-              "preset": {
-                "enum": [
-                  "maximize",
-                  "left-half",
-                  "right-half",
-                  "top-half",
-                  "bottom-half",
-                  "top-left",
-                  "top-right",
-                  "bottom-left",
-                  "bottom-right",
-                  "center"
-                ]
-              },
-              "display": {
-                "type": "integer",
-                "minimum": 1
-              },
-              "margin": {
-                "type": "number"
-              },
-              "allow_partial": {
-                "type": "boolean"
-              },
-              "allow_constrained": {
-                "type": "boolean"
-              }
-            },
-            "additionalProperties": false
-          }
-        ]
-      }
-    }
-  }
+    "required": [
+        "schema_version",
+        "target",
+        "actions"
+    ],
+    "title": "codex-ui action plan v1",
+    "type": "object"
 }
