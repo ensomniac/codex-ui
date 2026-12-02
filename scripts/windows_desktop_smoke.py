@@ -17,6 +17,7 @@ def main():
     args = argparse.ArgumentParser()
     args.add_argument("--evidence", required=True, type=Path)
     args.add_argument("--cli", default="codex-ui")
+    args.add_argument("--extended", action="store_true", help="Require and exercise a second native display")
     options = args.parse_args()
     evidence = options.evidence.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
@@ -67,6 +68,17 @@ def main():
         cli("scroll", *target, "--delta-y", -120)
         cli("drag", *target, "--from", 110, 125, "--to", 140, 125)
         assert win32api.GetCursorPos() == pointer
+        if options.extended:
+            assert len(screens) >= 2, screens
+            for screen in screens:
+                cli("window-set", *target, "--preset", "center", "--display", screen["index"])
+                sidecar = cli("capture", *target, "--format", "png", "--label", "display-" + str(screen["index"]))["capture"]
+                geometry = sidecar["screen_rect_points"]
+                assert geometry["x"] >= screen["rect_points"]["x"]
+                assert geometry["y"] >= screen["rect_points"]["y"]
+                assert geometry["x"] + geometry["width"] <= screen["rect_points"]["x"] + screen["rect_points"]["width"]
+                cli("click", *target, "--capture", sidecar["path"], "--pixel", *pixel)
+                assert win32api.GetCursorPos() == pointer
         failure = cli("run", "--plan", json.dumps({**plan, "actions": [
             {"type": "move", "at": [120, 120]}, {"type": "press", "name": "missing"}]}), success=False)
         assert failure["schema_version"] == 1 and win32api.GetCursorPos() == pointer
