@@ -766,7 +766,12 @@ def ensure_chrome_console(
         # The menu bar can apply its Developer action to a different Chrome
         # window when several windows span multiple displays. Chrome's native
         # shortcut is delivered to the resolved front window.
-        press_key_chord("option+cmd+j")
+        console_tab = next((n for n in nodes if n.subrole == "AXTabButton"
+                            and n.description == "Console" and n.frame), None)
+        if console_tab:
+            click_mouse(*console_tab.frame.center)
+        else:
+            press_key_chord("option+cmd+j")
         for delay in (0.45, 0.80):
             time.sleep(delay)
             nodes = devtools_nodes(target)
@@ -820,7 +825,11 @@ def restore_devtools(target: ResolvedTarget, state: DevToolsState, keep_open: bo
     if panel.frame is None:
         raise UIControlError(f"DevTools {state.active_panel} panel has no accessible frame")
     click_mouse(*panel.frame.center)
-    time.sleep(0.15)
+    for delay in (.15, .3, .6):
+        time.sleep(delay)
+        if devtools_state(devtools_nodes(target)).active_panel == state.active_panel:
+            return
+    raise UIControlError(f"Chrome did not restore the {state.active_panel} panel")
 
 
 def node_is_descendant(node: AXNode, ancestor: AXNode) -> bool:
