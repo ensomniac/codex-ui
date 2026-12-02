@@ -15,7 +15,8 @@ $driver = Join-Path $dir 'driver.zip'
 Fetch-Verified 'https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download/25.7.23/VirtualDisplayDriver-x86.Driver.Only.zip' $driver 'e24210692b442b39af763536330ce78b423f19342b7a7792c26de3944e418b3a'
 Expand-Archive $driver -DestinationPath $dir
 $files = Join-Path $dir 'VirtualDisplayDriver'
-if ((Get-AuthenticodeSignature "$files\mttvdd.cat").Status -ne 'Valid') { throw 'Display driver catalog signature failed' }
+$signature = Get-AuthenticodeSignature "$files\mttvdd.cat"
+if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ne 'SignPath Foundation') { throw 'Display driver catalog signature failed' }
 $wdk = Join-Path $dir 'wdk.zip'
 Fetch-Verified 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.wdk.x64/10.0.26100.4204/microsoft.windows.wdk.x64.10.0.26100.4204.nupkg' $wdk '829fcd80aff6850e72193d56ef5d9c59414c8aa32aa4cb366419b146f4b6cf6a'
 $zip = [IO.Compression.ZipFile]::OpenRead($wdk)
@@ -25,9 +26,23 @@ try {
 } finally { $zip.Dispose() }
 New-Item 'C:\VirtualDisplayDriver' -ItemType Directory -Force | Out-Null
 Copy-Item "$files\vdd_settings.xml" 'C:\VirtualDisplayDriver\vdd_settings.xml'
-$install = Start-Process "$dir\devcon.exe" -ArgumentList @('install', "`"$files\MttVDD.inf`"", 'Root\MttVDD') -NoNewWindow -PassThru
-if (-not $install.WaitForExit(90000)) { throw 'Timed out installing the signed display driver' }
-if ($install.ExitCode -ne 0) { throw "Display driver installation returned $($install.ExitCode)" }
+# Windows prompts for a first-time device publisher even after validating
+# the catalog. Preselect this verified leaf only for the duration of installation.
+$publishers = [Security.Cryptography.X509Certificates.X509Store]::new('TrustedPublisher', 'LocalMachine')
+$publishers.Open('ReadWrite')
+$alreadyPresent = $publishers.Certificates.Thumbprint -contains $signature.SignerCertificate.Thumbprint
+try {
+    if (-not $alreadyPresent) { $publishers.Add($signature.SignerCertificate) }
+    $install = Start-Process "$dir\devcon.exe" -ArgumentList @('install', "`"$files\MttVDD.inf`"", 'Root\MttVDD') -NoNewWindow -PassThru
+    if (-not $install.WaitForExit(90000)) {
+        Get-Content "$env:SystemRoot\inf\setupapi.dev.log" -Tail 50
+        throw 'Timed out installing the signed display driver'
+    }
+    if ($install.ExitCode -ne 0) { throw "Display driver installation returned $($install.ExitCode)" }
+} finally {
+    if (-not $alreadyPresent) { $publishers.Remove($signature.SignerCertificate) }
+    $publishers.Close()
+}
 Start-Process DisplaySwitch.exe -ArgumentList '/extend'
 Start-Sleep -Seconds 3
 Get-PnpDevice -Class Display | Format-Table Status,FriendlyName -AutoSize

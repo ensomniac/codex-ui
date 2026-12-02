@@ -6,7 +6,7 @@ from pathlib import Path
 
 import fastjsonschema
 
-from .models import UIControlError
+from .models import PlanStepError, UIControlError
 
 
 @lru_cache(maxsize=1)
@@ -43,3 +43,15 @@ def load_plan(args):
         except fastjsonschema.JsonSchemaException as exc:
             raise UIControlError(f"Action {index} ({kind}): {exc.message}") from exc
     return plan
+
+
+def run_steps(actions, perform):
+    completed = []
+    for index, action in enumerate(actions, 1):
+        try:
+            value = perform(index, action)
+        except Exception as exc:
+            # The current action may have had effects before its provider failed.
+            raise PlanStepError(index, action["type"], completed, exc) from exc
+        completed.append({"index": index, "type": action["type"], "result": value})
+    return completed

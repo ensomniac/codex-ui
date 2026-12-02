@@ -41,6 +41,37 @@ class ContractTests(unittest.TestCase):
         self.assertIn("upgrade", schema["commands"])
         self.assertIn("chrome-dom", schema["commands"])
 
+    def test_late_invalid_action_is_rejected_before_desktop_dispatch(self):
+        plan = {"schema_version": 1, "actions": [{"type": "key", "chord": "enter"},
+                                                  {"type": "drag", "from": [4, 4]}]}
+        output = io.StringIO()
+        with mock.patch("codex_ui.backends.registry.execute") as native, redirect_stdout(output):
+            self.assertEqual(cli.main(["run", "--plan", json.dumps(plan)]), 1)
+        native.assert_not_called()
+        self.assertIn("Action 2", json.loads(output.getvalue())["error"]["message"])
+
+    def test_offline_preflight_accepts_existing_alias_and_reports_count(self):
+        plan = {"schema_version": 1, "actions": [{"type": "click-text", "text": "Open"}]}
+        output = io.StringIO()
+        with mock.patch("codex_ui.backends.registry.execute") as native, redirect_stdout(output):
+            self.assertEqual(cli.main(["run", "--check", "--plan", json.dumps(plan)]), 0)
+        self.assertEqual(json.loads(output.getvalue())["action_count"], 1)
+        native.assert_not_called()
+
+    def test_partial_plan_failure_identifies_completed_work(self):
+        from codex_ui.plans import run_steps
+
+        def run(_args):
+            return run_steps([{"type": "press"}, {"type": "key"}],
+                             mock.Mock(side_effect=[{"name": "OK"}, UIControlError("lost focus")]))
+
+        out = io.StringIO()
+        with mock.patch.object(cli, "dispatch", side_effect=run), redirect_stdout(out):
+            self.assertEqual(cli.main(["run", "--plan", "{}"]), 1)
+        result = json.loads(out.getvalue())
+        self.assertEqual(result["error"]["step_index"], 2)
+        self.assertEqual([row["type"] for row in result["completed_actions"]], ["press"])
+
     def test_negative_desktop_geometry_is_preserved(self):
         left = Rect(-1600, 0, 1600, 900)
         self.assertEqual(left.center, (-800, 450))

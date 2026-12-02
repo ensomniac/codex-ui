@@ -77,7 +77,8 @@ def main():
         try:
             deadline = time.monotonic() + 15
             bars = []
-            while not bars and time.monotonic() < deadline:
+            while len(bars) < 4 and time.monotonic() < deadline:
+                bars = []
                 def find_bar(h, unused):
                     if win32gui.GetClassName(h).startswith("CodexUiActivity") and win32gui.IsWindowVisible(h):
                         bars.append(h)
@@ -87,6 +88,10 @@ def main():
             assert len(bars) == 4, bars
             time.sleep(.3)
             win32api.mouse_event(1, 1, 0, 0, 0)
+            deadline = time.monotonic() + 3
+            while win32gui.GetWindowText(bars[0]) != "codex-ui paused" and time.monotonic() < deadline:
+                time.sleep(.03)
+            assert win32gui.GetWindowText(bars[0]) == "codex-ui paused"
             stdout, stderr = action.communicate(timeout=20)
             assert action.returncode == 0, (stdout, stderr)
             assert json.loads(stdout)["collision_pauses"] >= 1 and time.monotonic() - started >= 3
@@ -109,6 +114,7 @@ def main():
         failure = cli("run", "--plan", json.dumps({**plan, "actions": [
             {"type": "move", "at": [120, 120]}, {"type": "press", "name": "missing"}]}), success=False)
         assert failure["schema_version"] == 1 and win32api.GetCursorPos() == pointer
+        assert failure["error"]["step_index"] == 2 and failure["completed_actions"][0]["type"] == "move"
         print(json.dumps({"doctor": doctor, "text_verified": text, "image_size": image.size,
                           "pointer_restored_after_success_and_error": True}))
     finally:

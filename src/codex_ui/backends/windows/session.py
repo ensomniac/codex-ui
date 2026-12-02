@@ -126,6 +126,7 @@ class Session:
                     for hwnd, edges in zip(bars, ((x, y, w, 4), (x, y+h-4, w, 4),
                                                   (x, y, 4, h), (x+w-4, y, 4, h))):
                         gui.SetWindowPos(hwnd, con.HWND_TOPMOST, *edges, con.SWP_SHOWWINDOW | con.SWP_NOACTIVATE)
+                        gui.SetWindowText(hwnd, "codex-ui " + self.state)
                         gui.InvalidateRect(hwnd, None, True)
                         gui.UpdateWindow(hwnd)
                     previous = current

@@ -215,4 +215,4 @@ All commands emit versioned JSON on stdout and return nonzero on failure. Set
 codex-ui wait-for --chrome-url 'examples/playground.html' --name 'Activated 1 time' --contains --timeout 8
 ```
 
-A `wait_for` action accepts the same name, role, contains, state and timeout fields. The states are `present`, `enabled` and `absent`. A timeout returns a structured error. After a plan fails, inspect the target before replaying earlier actions.
+A `wait_for` action accepts the same name, role, contains, state and timeout fields. The states are `present`, `enabled` and `absent`. A timeout returns a structured error. If an action fails, `error.step_index` names its 1-based position and `completed_actions` contains the earlier results. Inspect the target before replaying the failed action.

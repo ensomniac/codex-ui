@@ -63,6 +63,7 @@ from ...models import (AXNode, NoMatchError, AmbiguousTargetError, ChromeTabInfo
                        friendly_action, friendly_role, json_value, normalize_role, text_matches)
 from ...parser import WINDOW_PRESETS, build_parser
 from ...conditions import wait_for
+from ...plans import run_steps
 from ..common import (read_ocr, DEVTOOLS_RESULT_PREFIX, filter_windows, select_occurrence, target_from_args,
                       target_from_mapping, preset_window_rect, rect_matches, load_capture_metadata,
                       capture_pixel_to_screen, point_from_args, ocr_text_matches, devtools_eval_wrapper,
@@ -1819,7 +1820,6 @@ def execute_plan(plan: dict[str, Any], capture_after: bool) -> dict[str, Any]:
         raise UIControlError("Plan actions must be a non-empty list")
     target_spec = target_from_mapping(plan.get("target"))
     target = resolve_target(target_spec)
-    results: list[dict[str, Any]] = []
     with CommandContext(target, "controlling", monitor_user=True) as context:
         context.wait_for_user()
         if target.chrome_tab is not None:
@@ -1827,9 +1827,9 @@ def execute_plan(plan: dict[str, Any], capture_after: bool) -> dict[str, Any]:
         else:
             activate_window(target.window)
         context.wait_for_user()
-        for index, action in enumerate(actions):
+        def perform(index, action):
             if not isinstance(action, dict) or not isinstance(action.get("type"), str):
-                raise UIControlError(f"Action {index + 1} must be an object with a type")
+                raise UIControlError(f"Action {index} must be an object with a type")
             action_type = action["type"].replace("-", "_")
             context.wait_for_user()
             if action_type == "press":
@@ -1909,13 +1909,15 @@ def execute_plan(plan: dict[str, Any], capture_after: bool) -> dict[str, Any]:
                 context.indicator.update("observing")
                 result = capture_rect(
                     target.window.rect,
-                    label=action.get("label", f"step-{index + 1}"),
+                    label=action.get("label", f"step-{index}"),
                     target=target,
                 )
                 context.indicator.update("controlling")
             else:
                 raise UIControlError(f"Unsupported plan action type {action['type']!r}")
-            results.append({"index": index + 1, "type": action["type"], "result": result})
+            return result
+
+        results = run_steps(actions, perform)
         final_capture = after_capture(target, capture_after, "after-plan")
         pause_count = context.monitor.pause_count if context.monitor else 0
     return {

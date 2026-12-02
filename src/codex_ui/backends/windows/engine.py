@@ -14,6 +14,7 @@ import win32api
 import win32gui as gui
 
 from ...conditions import wait_for
+from ...plans import run_steps
 from ...models import NoMatchError, Rect, ResolvedTarget, TargetSpec, UIControlError
 from ..common import (capture_pixel_to_screen, filter_windows, ocr_text_matches, point_from_args,
                       read_ocr, select_occurrence, target_from_args, target_from_mapping)
@@ -215,13 +216,10 @@ def execute(args):
             from . import chrome
             result = chrome.inspect(args, target, session)
         elif cmd == "run":
-            results = []
-            for i, row in enumerate(plan["actions"], 1):
+            def perform(index, row):
                 value = action(plan_action(row), target, session)
-                if row["type"] == "press":
-                    value = value["element"]
-                results.append({"index": i, "type": row["type"], "result": value})
-            result["actions"] = results
+                return value["element"] if row["type"] == "press" else value
+            result["actions"] = run_steps(plan["actions"], perform)
         elif cmd != "focus":
             result["result"] = action(args, target, session)
         if getattr(args, "capture_after", False):

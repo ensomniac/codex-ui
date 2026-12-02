@@ -11,6 +11,7 @@ from typing import Any
 from ._version import __version__
 from .config import SCHEMA_VERSION
 from .parser import build_parser
+from .models import PlanStepError
 
 
 def command_schema(command_name: str | None = None) -> dict[str, Any]:
@@ -65,6 +66,10 @@ def main(arguments: list[str] | None = None) -> int:
         output.update(dispatch(args))
     except Exception as exc:
         output.update(ok=False, error={"type": type(exc).__name__, "message": str(exc)})
+        if isinstance(exc, PlanStepError):
+            output["error"].update(step_index=exc.index, action=exc.kind,
+                                   cause=type(exc.__cause__).__name__)
+            output["completed_actions"] = exc.completed
         if os.environ.get("CODEX_UI_DEBUG"):
             output["error"]["traceback"] = traceback.format_exc()
     output["duration_ms"] = round((time.perf_counter() - started) * 1000, 1)
