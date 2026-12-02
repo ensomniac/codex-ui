@@ -188,6 +188,7 @@ def execute(args):
         if cmd == "open":
             app = application_path(args.application)
             session.checkpoint()
+            previous = {w.window_id for w in desktop.windows()}
             subprocess.Popen([app, args.url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             time.sleep(max(0, args.wait))
             deadline = time.monotonic() + 2
@@ -195,8 +196,14 @@ def execute(args):
             while True:
                 session.checkpoint()
                 foreground = gui.GetForegroundWindow()
-                window = next((w for w in desktop.windows() if w.window_id == foreground
-                               and w.app.casefold() == expected), None)
+                candidates = [w for w in desktop.windows() if w.app.casefold() == expected]
+                window = next((w for w in candidates if w.window_id == foreground), None)
+                if window is None:
+                    created = [w for w in candidates if w.window_id not in previous]
+                    choices = created or candidates
+                    if len(choices) == 1:
+                        window = choices[0]
+                        desktop.focus(window)
                 if window:
                     target = ResolvedTarget(window)
                     break

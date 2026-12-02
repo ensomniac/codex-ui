@@ -714,6 +714,22 @@ class DevToolsState:
     active_panel: str | None
 
 
+def devtools_nodes(target: ResolvedTarget) -> list[AXNode]:
+    # The page, browser tabs and docked DevTools can all expose a Close button.
+    # Bind controls to the browser-owned frontend document.
+    selected = []
+    inside = set()
+    for node in traverse_ax(target):
+        if node.role == "AXWebArea":
+            belongs = str(ax_get(node.element, "AXURL", "") or "").startswith("devtools://")
+        else:
+            belongs = id(node.parent) in inside
+        if belongs:
+            inside.add(id(node))
+            selected.append(node)
+    return selected
+
+
 def devtools_state(nodes: Sequence[AXNode]) -> DevToolsState:
     panels = [
         node
@@ -742,7 +758,7 @@ def ensure_chrome_console(
 ) -> list[AXNode]:
     if target.chrome_tab is None:
         raise UIControlError("Chrome DevTools commands require --chrome-url")
-    nodes = list(initial_nodes) if initial_nodes is not None else traverse_ax(target)
+    nodes = list(initial_nodes) if initial_nodes is not None else devtools_nodes(target)
     if console_prompt(nodes) is not None:
         return nodes
     ocr_location = initial_ocr_location
@@ -753,13 +769,16 @@ def ensure_chrome_console(
         press_key_chord("option+cmd+j")
         for delay in (0.45, 0.80):
             time.sleep(delay)
+            nodes = devtools_nodes(target)
+            if console_prompt(nodes) is not None:
+                return nodes
             ocr_location = chrome_console_ocr_location(target)
             if ocr_location is not None:
                 break
     if ocr_location is None:
         raise UIControlError("Chrome DevTools Console did not become visible")
     focus_chrome_console_ocr(ocr_location)
-    nodes = traverse_ax(target)
+    nodes = devtools_nodes(target)
     if console_prompt(nodes) is not None:
         return nodes
     # Current Chrome builds can render docked DevTools while omitting the
@@ -773,26 +792,28 @@ def restore_devtools(target: ResolvedTarget, state: DevToolsState, keep_open: bo
     if keep_open:
         return
     if not state.was_open:
-        location = chrome_console_ocr_location(target)
-        if location is None:
-            raise UIControlError("Chrome DevTools could not be located for safe restoration")
-        capture, match = location
-        rect = match["pixel_rect"]
-        _, toolbar_y = capture_pixel_to_screen(
-            capture,
-            rect["x"] + rect["width"] / 2,
-            rect["y"] + rect["height"] / 2,
-        )
-        click_mouse(target.window.rect.right - 18, toolbar_y)
-        time.sleep(0.30)
-        if chrome_console_ocr_location(target) is not None:
-            raise UIControlError("Chrome DevTools remained visible after its close control was pressed")
-        return
+        nodes = devtools_nodes(target)
+        panels = [n for n in nodes if n.subrole == "AXTabButton" and n.frame]
+        close = [n for n in nodes if n.role == "AXButton" and n.name == "Close" and n.frame
+                 and any(abs(n.frame.center[1] - tab.frame.center[1]) <= 4 for tab in panels)]
+        if len(close) == 1:
+            click_mouse(*close[0].frame.center)
+        elif nodes or chrome_console_ocr_location(target) is not None:
+            # Chrome can omit the docked accessibility subtree. Toggle only
+            # after observing that the target has a visible DevTools frontend.
+            press_key_chord("option+cmd+i")
+        else:
+            return
+        for delay in (.15, .3, .6):
+            time.sleep(delay)
+            if not devtools_nodes(target) and chrome_console_ocr_location(target) is None:
+                return
+        raise UIControlError("Chrome DevTools remained open after restoring the target window")
     if not state.active_panel or state.active_panel == "Console":
         return
     panels = [
         node
-        for node in traverse_ax(target)
+        for node in devtools_nodes(target)
         if node.subrole == "AXTabButton" and node.description == state.active_panel
     ]
     panel = select_occurrence(panels, None, f"DevTools {state.active_panel} panel")
@@ -1511,12 +1532,15 @@ def chrome_console_ocr_location(
     # high-density displays. Uniform-block mode reads that toolbar reliably.
     words = run_ocr(capture["path"], psm=6)
     panels = [word for word in words if word["text"] in DEVTOOLS_PANEL_NAMES]
-    if len({word["text"] for word in panels}) < 3:
-        return None
-    console_words = [word for word in panels if word["text"] == "Console"]
-    if not console_words:
-        return None
-    return capture, max(console_words, key=lambda word: word["pixel_rect"]["y"])
+    for word in panels:
+        if word["text"] != "Console":
+            continue
+        rect = word["pixel_rect"]
+        same_row = {peer["text"] for peer in panels
+                    if abs(peer["pixel_rect"]["y"] - rect["y"]) <= rect["height"] / 2}
+        if len(same_row) >= 3:
+            return capture, word
+    return None
 
 
 def focus_chrome_console_ocr(
@@ -1717,7 +1741,7 @@ def execute_chrome_inspection(
         context.wait_for_user()
         activate_chrome_target(target)
         context.wait_for_user()
-        initial_nodes = traverse_ax(target)
+        initial_nodes = devtools_nodes(target)
         initial_state = devtools_state(initial_nodes)
         initial_ocr_location = None
         if not initial_state.was_open:
