@@ -73,6 +73,19 @@ test("install methods support keyboard selection and real clipboard content", as
   await page.keyboard.press("Home");
   await expect(page.getByRole("tabpanel")).toContainText("curl -fsSL");
 });
+test("Windows visitors can copy the PowerShell installer immediately", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "platform", { value: "Win32" });
+    Object.defineProperty(navigator, "userAgentData", { value: { platform: "Windows" } });
+  });
+  await page.goto("/#install");
+  await expect(page.getByRole("tab", { name: "Windows", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tabpanel").getByRole("button", { name: "Copy command" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "irm https://raw.githubusercontent.com/ensomniac/codex-ui/main/install.ps1 | iex",
+  );
+});
 test("copy failure selects the actual command", async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", {

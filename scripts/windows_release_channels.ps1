@@ -22,9 +22,38 @@ $env:UV_TOOL_BIN_DIR = Join-Path $dir 'powershell-bin'
 & "$PSScriptRoot\..\install.ps1"
 Verify-CLI (Join-Path $env:UV_TOOL_BIN_DIR 'codex-ui.exe')
 
-# npm's published tarball embeds the matching wheel, including on Windows.
+$previous = gh api 'repos/ensomniac/codex-ui/releases?per_page=100' | ConvertFrom-Json |
+    ForEach-Object { $_ } | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^v\d+\.\d+\.\d+$' -and [version]$_.tag_name.Substring(1) -lt [version]$version } |
+    Sort-Object { [version]$_.tag_name.Substring(1) } -Descending | Select-Object -First 1
+if (-not $previous) { throw 'Previous stable release missing' }
+$priorVersion = $previous.tag_name.Substring(1)
+function Verify-Upgrade($Cli) {
+    if ((& $Cli --version) -ne "codex-ui $priorVersion") { throw "Missing previous version in $Cli" }
+    $upgrade = & $Cli upgrade | ConvertFrom-Json
+    if ($LASTEXITCODE -or -not $upgrade.updated -or $upgrade.installed_version -ne $version) { throw "Upgrade from $priorVersion failed in $Cli" }
+    Verify-CLI $Cli
+}
+$oldWheel = ($previous.assets | Where-Object name -like '*.whl').browser_download_url
+$pyEnv = Join-Path $dir 'pip-env'
+uv venv --seed --python 3.12 $pyEnv
+if ($LASTEXITCODE) { throw 'Failed creating pip environment' }
+& "$pyEnv\Scripts\python.exe" -m pip install $oldWheel
+if ($LASTEXITCODE) { throw 'Previous pip release installation failed' }
+Verify-Upgrade "$pyEnv\Scripts\codex-ui.exe"
+
+$env:PIPX_HOME = Join-Path $dir 'pipx'
+$env:PIPX_BIN_DIR = Join-Path $dir 'pipx-bin'
+uv tool run --from pipx pipx install --python (uv python find 3.12) $oldWheel
+if ($LASTEXITCODE) { throw 'Previous pipx release installation failed' }
+Verify-Upgrade (Join-Path $env:PIPX_BIN_DIR 'codex-ui.exe')
+
+# Exercise the previous npm bridge, then install the new tarball into the same prefix.
 $npmDir = Join-Path $dir 'npm'
 $env:CODEX_UI_NODE_RUNTIME = Join-Path $dir 'node-runtime'
+$oldTarball = ($previous.assets | Where-Object name -like '*.tgz').browser_download_url
+npm.cmd install --global --prefix $npmDir $oldTarball
+if ($LASTEXITCODE) { throw 'Previous npm release installation failed' }
+Verify-Upgrade (Join-Path $npmDir 'codex-ui.cmd')
 $tarball = ($release.assets | Where-Object name -eq "ensomniac-codex-ui-$version.tgz").browser_download_url
 npm.cmd install --global --prefix $npmDir $tarball
 if ($LASTEXITCODE) { throw 'npm installation failed' }
