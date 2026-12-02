@@ -207,8 +207,12 @@ def inspect(args, target, session):
     try:
         if not before or not prompt(before):
             session.checkpoint()
-            input.chord("ctrl+shift+j")
-            opened = not before
+            console_tab = next((n for n in before if n.data["id"] == "tab-console"), None)
+            if console_tab:
+                console_tab.activate("select")
+            else:
+                input.chord("ctrl+shift+j")
+                opened = not before
         deadline = time.monotonic() + 6
         while True:
             win, nodes = locate(target)
@@ -248,6 +252,11 @@ def inspect(args, target, session):
             elif prior_panel and panel(nodes) != prior_panel:
                 item = select_occurrence([n for n in nodes if n.data["id"] == prior_panel], None, "previous DevTools panel")
                 item.activate("select")
+                deadline = time.monotonic() + 3
+                while panel(locate(target)[1]) != prior_panel:
+                    if time.monotonic() >= deadline:
+                        raise UIControlError(f"Chrome did not restore DevTools panel {prior_panel}")
+                    time.sleep(.1)
             desktop.focus(target.window)
             session.window = target.window
     return {"result": result, "devtools": {"was_open": bool(before), "original_panel": prior_panel,

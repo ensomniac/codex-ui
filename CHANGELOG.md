@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.1 — 2026-12-02
+
+- Windows Chrome inspection selects the Console inside an existing DevTools window and verifies restoration of the original panel.
+- Windows OCR clicks include the source capture and screen coordinates. Scroll results include both deltas and use the established macOS coordinate format.
+- Windows acceptance now checks a painted control’s click handler and upgrades through the published Scoop and WinGet packages.
+
 ## 2.2.0 — 2026-12-02
 
 - macOS Chrome inspection restores docked DevTools using its own toolbar and verifies the result on the selected window.

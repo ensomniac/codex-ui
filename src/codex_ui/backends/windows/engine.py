@@ -100,8 +100,9 @@ def press(args, target, session):
         word = select_occurrence(words, args.element_occurrence, "OCR text")
         px, py = Rect(**word["pixel_rect"]).center
         session.checkpoint()
-        input.click(capture_pixel_to_screen(snap, px, py))
-        return {"method": "ocr", "match": word}
+        screen_x, screen_y = capture_pixel_to_screen(snap, px, py)
+        input.click((screen_x, screen_y))
+        return {"method": "ocr", "match": word, "capture": snap, "screen_point": {"x": screen_x, "y": screen_y}}
     session.checkpoint()
     activation = n.activate()
     return {"method": "accessibility", "element": {**n.to_json(), "activation": activation}}
@@ -121,6 +122,7 @@ def action(args, target, session):
             input.glide(win32api.GetCursorPos(), point, getattr(args, "duration", .05), session.checkpoint)
         elif cmd == "scroll":
             input.scroll(point, int(args.delta_x), int(args.delta_y))
+            return {"screen_point": point, "delta_x": args.delta_x, "delta_y": args.delta_y}
         else:
             input.click(point, args.button, 2 if cmd == "double-click" else getattr(args, "count", 1))
         return {"screen_point": dict(zip(("x", "y"), point))}

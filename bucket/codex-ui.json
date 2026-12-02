@@ -1,17 +1,17 @@
 {
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Native desktop control for agents",
   "homepage": "https://github.com/ensomniac/codex-ui",
   "license": "MIT",
   "depends": "main/uv",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/codex-ui-2.2.0-windows-x64.exe#/codex-ui.exe",
-      "hash": "925e432ba678aede1bf792716cd6da4327854f700003e8913f6468039d29fdb2"
+      "url": "https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/codex-ui-2.2.1-windows-x64.exe#/codex-ui.exe",
+      "hash": "f97e06c3d0c74e05e1a1a9fa4bd043b3f55b6dac044639f7ae2da127541fff2d"
     },
     "arm64": {
-      "url": "https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/codex-ui-2.2.0-windows-arm64.exe#/codex-ui.exe",
-      "hash": "7306f299dbedee338f2afadbf1adfcf165138125dc745902a03629e58843f2dd"
+      "url": "https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/codex-ui-2.2.1-windows-arm64.exe#/codex-ui.exe",
+      "hash": "44191ce67d4928db17b22afdf728c7acc6d541706fc7c53b6a4375a8874b1d82"
     }
   },
   "bin": "codex-ui.exe"

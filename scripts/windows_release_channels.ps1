@@ -65,11 +65,32 @@ Invoke-WebRequest 'https://raw.githubusercontent.com/ScoopInstaller/Install/e983
 $scoopRoot = Join-Path $dir 'scoop'
 & $scoopScript -RunAsAdmin -ScoopDir $scoopRoot
 $scoop = Join-Path $scoopRoot 'shims\scoop.cmd'
-& $scoop bucket add codex-ui https://github.com/ensomniac/codex-ui
+$bucketUrl = 'https://github.com/ensomniac/codex-ui'
+$priorScoop = $previous.assets | Where-Object name -eq 'codex-ui-scoop.json'
+if ($priorScoop) {
+    # Replay the public bucket advancing from the previous tag to this release.
+    $mirror = Join-Path $dir 'bucket-history'
+    git clone --quiet $bucketUrl $mirror
+    if ($LASTEXITCODE) { throw 'Cannot clone public release bucket' }
+    git -C $mirror checkout --quiet -B main $previous.tag_name
+    if ($LASTEXITCODE) { throw 'Cannot select previous public bucket' }
+    $bucketUrl = ([uri]$mirror).AbsoluteUri
+}
+& $scoop bucket add codex-ui $bucketUrl
 if ($LASTEXITCODE) { throw 'Scoop bucket installation failed' }
 & $scoop install codex-ui/codex-ui
 if ($LASTEXITCODE) { throw 'Scoop installation failed' }
-Verify-CLI (Join-Path $scoopRoot 'shims\codex-ui.exe')
+$scoopCli = Join-Path $scoopRoot 'shims\codex-ui.exe'
+if ($priorScoop) {
+    if ((& $scoopCli --version) -ne "codex-ui $priorVersion") { throw 'Previous Scoop package did not start' }
+    git -C $mirror merge --quiet --ff-only $release.tag_name
+    if ($LASTEXITCODE) { throw 'Cannot advance public bucket' }
+    & $scoop update
+    if ($LASTEXITCODE) { throw 'Scoop bucket update failed' }
+    & $scoop update codex-ui
+    if ($LASTEXITCODE) { throw 'Scoop package upgrade failed' }
+}
+Verify-CLI $scoopCli
 
 # WinGet verifies the executable digest from the first-party release manifest.
 if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
@@ -80,6 +101,17 @@ winget settings --enable LocalManifestFiles
 if ($LASTEXITCODE) { throw 'Could not enable local manifests on the test runner' }
 $manifest = Join-Path $dir 'codex-ui-winget.yaml'
 Invoke-WebRequest ($release.assets | Where-Object name -eq 'codex-ui-winget.yaml').browser_download_url -OutFile $manifest
-winget install --manifest $manifest --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
-if ($LASTEXITCODE) { throw "WinGet installation returned $LASTEXITCODE" }
-Verify-CLI (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\codex-ui.exe')
+$previousManifest = $previous.assets | Where-Object name -eq 'codex-ui-winget.yaml'
+$winGetCli = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\codex-ui.exe'
+$operation = 'install'
+if ($previousManifest) {
+    $priorManifest = Join-Path $dir 'previous-winget.yaml'
+    Invoke-WebRequest $previousManifest.browser_download_url -OutFile $priorManifest
+    winget install --manifest $priorManifest --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
+    if ($LASTEXITCODE) { throw "Previous WinGet installation returned $LASTEXITCODE" }
+    Verify-Upgrade $winGetCli
+    $operation = 'upgrade'
+}
+winget $operation --manifest $manifest --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
+if ($LASTEXITCODE) { throw "WinGet $operation returned $LASTEXITCODE" }
+Verify-CLI $winGetCli

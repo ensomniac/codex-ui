@@ -87,6 +87,12 @@ def main():
                 assert result["result"]["value"] == "codex-ui Playground", result
                 output = cli("chrome-console", "--level", "warning", "--search", "codex-ui browser evidence")
                 assert output["result"]["matched_count"] == 1, output
+                elements_tab = next(n for n in ax.nodes(window.window_id) if n.data["id"] == "tab-elements")
+                elements_tab.activate("select")
+                time.sleep(.3)
+                checked = cli("chrome-eval", "document.title")
+                assert checked["devtools"]["original_panel"] == "tab-elements" and checked["devtools"]["kept_open"]
+                assert any(n.data["id"] == "tab-elements" and n.data["selected"] for n in ax.nodes(window.window_id))
                 input.chord("f12")
                 time.sleep(.4)
                 dom = cli("chrome-dom", "--selector", "#result")

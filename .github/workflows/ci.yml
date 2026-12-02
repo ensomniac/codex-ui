@@ -123,7 +123,16 @@ jobs:
       - run: uv sync --locked --python 3.12
       - shell: pwsh
         run: ./scripts/windows_test_displays.ps1
-      - run: uv run python scripts/windows_desktop_smoke.py --extended --evidence "${{ runner.temp }}/desktop-evidence"
+      - name: Install the optional OCR engine on the disposable runner
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP 'tesseract-installer.exe'
+          Invoke-WebRequest 'https://github.com/tesseract-ocr/tesseract/releases/download/5.5.0/tesseract-ocr-w64-setup-5.5.0.20241111.exe' -OutFile $installer
+          if ((Get-FileHash $installer).Hash -ne 'f3fc4236425b690c8be756f35793f77394ee004be0a6460a440c754d892f68bc') { throw 'Unexpected Tesseract download' }
+          $install = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode) { throw "Tesseract install returned $($install.ExitCode)" }
+          "$env:ProgramFiles\Tesseract-OCR" >> $env:GITHUB_PATH
+      - run: uv run python scripts/windows_desktop_smoke.py --extended --ocr --evidence "${{ runner.temp }}/desktop-evidence"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

@@ -22,14 +22,14 @@ Use the current version's wheel URL from [Releases](https://github.com/ensomniac
 
 ```sh
 # uv
-uv tool install 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac_codex_ui-2.2.0-py3-none-any.whl'
+uv tool install 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/ensomniac_codex_ui-2.2.1-py3-none-any.whl'
 
 # pipx
-pipx install 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac_codex_ui-2.2.0-py3-none-any.whl'
+pipx install 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/ensomniac_codex_ui-2.2.1-py3-none-any.whl'
 
 # pip, in an environment you own
 python3 -m venv ~/.local/share/codex-ui/venv
-~/.local/share/codex-ui/venv/bin/python -m pip install 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac_codex_ui-2.2.0-py3-none-any.whl'
+~/.local/share/codex-ui/venv/bin/python -m pip install 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/ensomniac_codex_ui-2.2.1-py3-none-any.whl'
 ~/.local/share/codex-ui/venv/bin/codex-ui doctor
 
 # Homebrew: this repository is also its own tap
@@ -40,11 +40,11 @@ brew install ensomniac/codex-ui/codex-ui
 JavaScript managers use a small bridge that prepares an isolated Python environment on first execution. **Install uv or Python 3.11+ first.** No npm postinstall script runs. The released npm archive includes the matching wheel. The bridge works with node 18+ and caches its runtime under `~/.local/share/codex-ui/npm-runtime`; override with `CODEX_UI_NODE_RUNTIME`.
 
 ```sh
-npm install -g 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac-codex-ui-2.2.0.tgz'
-pnpm add -g 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac-codex-ui-2.2.0.tgz'
-yarn global add 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac-codex-ui-2.2.0.tgz'
-bun add -g 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac-codex-ui-2.2.0.tgz'
-npx --yes --package='https://github.com/ensomniac/codex-ui/releases/download/v2.2.0/ensomniac-codex-ui-2.2.0.tgz' codex-ui --version
+npm install -g 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/ensomniac-codex-ui-2.2.1.tgz'
+pnpm add -g 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/ensomniac-codex-ui-2.2.1.tgz'
+yarn global add 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/ensomniac-codex-ui-2.2.1.tgz'
+bun add -g 'https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/ensomniac-codex-ui-2.2.1.tgz'
+npx --yes --package='https://github.com/ensomniac/codex-ui/releases/download/v2.2.1/ensomniac-codex-ui-2.2.1.tgz' codex-ui --version
 ```
 
 `yarn global` applies to Yarn Classic; modern Yarn uses `yarn dlx --package <tarball-url> codex-ui --version`. npm/pnpm/Bun also require their usual global-bin directory on PATH. None of these commands publishes anything to a registry.
@@ -95,7 +95,7 @@ The wheel contains the skill matching its release. Existing differing content is
 
 ## First desktop use
 
-Run `codex-ui doctor`. macOS can require Accessibility and Screen Recording for the terminal or agent application launching the command, and Automation for Chrome/System Events. Grant the actual host requested by macOS once. `doctor` reports Accessibility and capture availability; Chrome Automation is exercised when Chrome is used. Tesseract is optional: `brew install tesseract` adds OCR fallback. Native semantic actions work without it.
+Run `codex-ui doctor`. macOS can require Accessibility and Screen Recording for the terminal or agent application launching the command, and Automation for Chrome/System Events. Grant the actual host requested by macOS once. `doctor` reports Accessibility and capture availability; Chrome Automation is exercised when Chrome is used. Tesseract is optional. On macOS, `brew install tesseract` adds OCR fallback. On Windows, install [Tesseract](https://github.com/tesseract-ocr/tesseract) and put the directory containing `tesseract.exe` on your PATH. Run `codex-ui doctor` to see which executable was detected. Native semantic actions work without it.
 
 If a new Python runtime changes OS permission attribution, rerun `doctor` and grant the reported host as needed. Permissions cannot be silently transplanted between identities by this package.
 
