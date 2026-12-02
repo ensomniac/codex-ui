@@ -1,6 +1,6 @@
-Native macOS desktop control for agents: capture windows, inspect controls, click, type, and use your existing Chrome session. MIT licensed; desktop control runs locally without a tool account or hosted service.
+Capture windows, inspect controls, click, type, and use your existing Chrome session on macOS and Windows. MIT licensed; desktop control runs locally without a tool account or hosted service.
 
-**Desktop support:** macOS 13+, Apple Silicon and Intel. Windows/Linux support installation, schemas, skills, and upgrades; native control is planned.
+Native control supports macOS 13+ and interactive Windows desktops. The Windows release includes x64 and ARM64 launchers and package manifests for Scoop and WinGet.
 
 ## Try it
 

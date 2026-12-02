@@ -11,13 +11,18 @@ from typing import Any
 from ._version import __version__
 from .config import SCHEMA_VERSION
 from .parser import build_parser
+from .models import PlanStepError
 
 
-def command_schema() -> dict[str, Any]:
+def command_schema(command_name: str | None = None) -> dict[str, Any]:
     parser = build_parser()
     sub = next(action for action in parser._actions if isinstance(action, argparse._SubParsersAction))
     commands = {}
+    if command_name and command_name not in sub.choices:
+        raise ValueError(f"Unknown command {command_name!r}")
     for name, command in sub.choices.items():
+        if command_name and name != command_name:
+            continue
         commands[name] = {
             "description": command.description or next((p.help for p in sub._choices_actions if p.dest == name), ""),
             "arguments": [
@@ -36,13 +41,18 @@ def dispatch(args: argparse.Namespace) -> dict[str, Any]:
         from .backends.registry import capabilities
         return capabilities()
     if args.command == "schema":
-        return command_schema()
+        return command_schema(args.command_name)
     if args.command == "upgrade":
         from .lifecycle import upgrade
         return upgrade(check=args.check)
     if args.command == "skill":
         from .skills import install
         return install(args.agent, args.path)
+    if args.command == "run":
+        from .plans import load_plan
+        args.validated_plan = load_plan(args)
+        if args.check:
+            return {"valid": True, "action_count": len(args.validated_plan["actions"])}
     from .backends.registry import execute
     return execute(args)
 
@@ -56,6 +66,10 @@ def main(arguments: list[str] | None = None) -> int:
         output.update(dispatch(args))
     except Exception as exc:
         output.update(ok=False, error={"type": type(exc).__name__, "message": str(exc)})
+        if isinstance(exc, PlanStepError):
+            output["error"].update(step_index=exc.index, action=exc.kind,
+                                   cause=type(exc.__cause__).__name__)
+            output["completed_actions"] = exc.completed
         if os.environ.get("CODEX_UI_DEBUG"):
             output["error"]["traceback"] = traceback.format_exc()
     output["duration_ms"] = round((time.perf_counter() - started) * 1000, 1)

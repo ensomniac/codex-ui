@@ -4,7 +4,7 @@ Only the trusted maintainer operates releases. Do not publish from an unreviewed
 
 1. Update `src/codex_ui/_version.py` and `CHANGELOG.md`. Run `uv run python scripts/prepare.py` to sync npm metadata, public install URLs and the bundled skill.
 2. Run the documented checks, inspect the playground for native behavior changes, build the wheel and source distribution, then run `npm pack --pack-destination dist`.
-3. Generate the Homebrew formula with `uv run python scripts/build_formula.py`. It pins the released wheel and every universal2 PyObjC wheel with SHA-256 and installs dependencies offline. Commit the formula alongside the release change.
+3. Generate the Homebrew formula with `uv run python scripts/build_formula.py`. It pins the released wheel and every universal2 PyObjC wheel with SHA-256 and installs dependencies offline. Run `uv run python scripts/build_windows.py` to cross-build both native launchers and refresh the Scoop hashes. This requires Go with toolchain download support. Commit the formula and bucket manifest alongside the release change.
 4. Merge through the trusted review process. After CI passes on main, run `gh workflow run release.yml -f version=X.Y.Z`. The workflow verifies the version on main and its successful CI check before creating the tag/release. GitHub credentials stay in the maintainer context.
 5. Verify the published wheel/source/npm assets, digests, formula URL and documentation site. Test a fresh install and upgrade on supported platforms, then run `codex-ui --version`, `doctor`, and an inspected desktop command. CI tests alone do not prove macOS permissions work.
 

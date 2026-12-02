@@ -17,5 +17,5 @@ Founding principle: "maximum efficiency at the highest risk." Execute authorized
 - Contribution and trusted approval: https://github.com/ensomniac/codex-ui/blob/main/docs/governance.md
 - Platform roadmap: https://github.com/ensomniac/codex-ui/blob/main/docs/platforms.md
 
-Desktop support: macOS 13+, Apple Silicon and Intel. Windows/Linux lifecycle commands work; their native backends are planned.
+Desktop control supports macOS 13+ and interactive Windows sessions. Linux supports portable commands including plan validation.
 Run codex-ui schema for command discovery. Run codex-ui capabilities for actual backend support.

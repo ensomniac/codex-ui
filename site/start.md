@@ -1,6 +1,6 @@
 # Give your agent its first desktop task
 
-Use this guide when the user asks you to set up codex-ui and try it. codex-ui is an MIT-licensed local command-line tool for native macOS desktop control. It works with an agent that can run shell commands and inspect images. Native desktop control requires macOS 13+; Windows and Linux currently support portable lifecycle commands only.
+Use this guide when the user asks you to set up codex-ui and try it. codex-ui is an MIT-licensed local command-line tool for native desktop control. It works with an agent that can run shell commands and inspect images. Desktop control runs on macOS 13+ and interactive Windows desktops.
 
 ## 1. Check and install
 
@@ -8,6 +8,12 @@ Check `command -v codex-ui` and `uname -s`. If the CLI is missing on a supported
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ensomniac/codex-ui/main/install.sh | sh
+```
+
+On Windows, use `Get-Command codex-ui` to check for an installation. To install, run this in PowerShell.
+
+```powershell
+irm https://raw.githubusercontent.com/ensomniac/codex-ui/main/install.ps1 | iex
 ```
 
 The installer supplies uv and an isolated Python runtime and installs the latest stable GitHub release. Follow any PATH instructions it prints. Packages are distributed through GitHub Releases, not the PyPI or npm registries.
@@ -31,7 +37,7 @@ Choose one matching command. For another skill directory, use `codex-ui skill in
 Open this isolated example URL in Google Chrome:
 
 ```sh
-open -a 'Google Chrome' 'https://ensomniac.github.io/codex-ui/?demo=first-run'
+codex-ui open 'https://ensomniac.github.io/codex-ui/?demo=first-run'
 ```
 
 Keep the example visible. The query string gives this task a distinct target. Reuse an existing matching tab if one is already open. If multiple tabs match, narrow the target with the CLI's discovery commands rather than guessing.

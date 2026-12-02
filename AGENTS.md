@@ -46,7 +46,7 @@ npx playwright install chromium
 npm run test:site
 ```
 
-Native tests run on macOS; other systems run the portable tests and explicitly skip the native suite. For a desktop change, use the playground, inspect actual captures, and report what you verified. CI has no interactive desktop permission: a green build is not desktop evidence. Keep independent UI commands sequential because they share one desktop.
+The Windows CI jobs exercise native Windows Forms and Chrome in interactive sessions and upload playground captures. The extended-display job runs on workflow dispatch. Mac CI runs native regression tests. For a desktop change, inspect actual playground captures and the observed application state. Keep independent UI commands sequential because they share one desktop.
 
 Make changes small enough to review. Preserve useful compatibility. Fix the underlying problem and document material limitations. The CLI is the stable public integration surface; Python backend internals are not yet a stability promise. Prefer small platform-specific modules when extending the native engine; do not split working orchestration merely to hit a line-count target.
 

@@ -337,6 +337,39 @@
               }
             },
             "additionalProperties": false
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "contains": {
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              },
+              "role": {
+                "type": "string"
+              },
+              "state": {
+                "enum": [
+                  "present",
+                  "enabled",
+                  "absent"
+                ]
+              },
+              "timeout": {
+                "minimum": 0,
+                "type": "number"
+              },
+              "type": {
+                "const": "wait_for"
+              }
+            },
+            "required": [
+              "type",
+              "name"
+            ],
+            "type": "object"
           }
         ]
       }

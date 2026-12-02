@@ -1,6 +1,6 @@
 # Get help or share a task
 
-Native desktop control currently works on macOS 13+ on Apple Silicon and Intel. Start with the [first task](https://ensomniac.github.io/codex-ui/recipes.html#first-run) and run `codex-ui doctor` if setup is stuck.
+Native desktop control currently works on macOS 13+ and signed-in Windows desktops. Start with the [first task](https://ensomniac.github.io/codex-ui/recipes.html#first-run) and run `codex-ui doctor` if setup is stuck.
 
 - [Q&A](https://github.com/ensomniac/codex-ui/discussions/categories/q-a): setup questions, choosing a command, or understanding a result. Include the goal, command, version, and what happened.
 - [Show and tell](https://github.com/ensomniac/codex-ui/discussions/categories/show-and-tell): a task you actually ran, the steps, and the observed outcome. Useful failures are welcome too.

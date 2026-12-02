@@ -31,6 +31,8 @@ def main() -> int:
     package = json.loads(package_path.read_text(encoding="utf-8"))
     package['version'] = version
     expected = {
+        ROOT / 'site/plan.schema.json': (ROOT / 'docs/plan.schema.json').read_text(encoding="utf-8"),
+        ROOT / 'src/codex_ui/data/plan.schema.json': (ROOT / 'docs/plan.schema.json').read_text(encoding="utf-8"),
         package_path: json.dumps(package, indent=2) + '\n',
         ROOT / 'src/codex_ui/data/SKILL.md': (ROOT / 'skills/control-local-ui/SKILL.md').read_text(encoding="utf-8"),
     }

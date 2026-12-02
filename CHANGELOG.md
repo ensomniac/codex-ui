@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.0 — 2026-12-02
+
+- macOS Chrome inspection restores docked DevTools using its own toolbar and verifies the result on the selected window.
+
+- Add a native Windows desktop backend for interactive sessions, including Chrome inspection, UI Automation controls, visible activity and pointer restoration.
+- Add Windows package manifests for Scoop and WinGet, plus native x64 and ARM64 desktop acceptance tests.
+- Validate every action before a plan starts. Use `run --check` for an offline preflight, `wait-for` to observe a result, and `schema COMMAND` to discover a single command.
+- Preserve ambiguity and execution errors when resolving text actions. OCR fallback runs when the semantic selector finds no match.
+
 ## 2.1.1 — 2026-10-30
 
 - Initialize Chrome's complete page Accessibility tree before window inspection or tab activation, so semantic controls work without another assistive client enabling them first.

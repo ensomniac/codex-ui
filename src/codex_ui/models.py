@@ -8,6 +8,18 @@ class UIControlError(RuntimeError):
     """A predictable command failure suitable for structured output."""
 
 
+class PlanStepError(UIControlError):
+    def __init__(self, index, kind, completed, cause):
+        super().__init__(f"Action {index} ({kind}): {cause}")
+        self.index = index
+        self.kind = kind
+        self.completed = completed
+
+
+class NoMatchError(UIControlError):
+    """A selector matched no elements."""
+
+
 class AmbiguousTargetError(UIControlError):
     """More than one target matched a fail-closed selector."""
 

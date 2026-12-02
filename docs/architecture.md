@@ -5,8 +5,9 @@ human / agent / script
          │  arguments or JSON plan
          ▼
 parser → CLI → versioned JSON envelope
-         ├── schema / capabilities / skill / upgrade  [portable]
+         ├── schema / capabilities / skill / upgrade / run --check  [portable]
          └── registry → native backend
+                        ├── Windows: Win32 input and geometry, UI Automation, GDI capture
                         └── macOS engine
                             ├── Quartz: displays, windows, pixels, input
                             ├── Accessibility: controls, focus, window geometry
@@ -34,4 +35,4 @@ Screenshots default to `~/screenshots`; override with `CODEX_UI_SCREENSHOTS`. Ru
 
 ## Release contract
 
-`_version.py` is the Python source of truth. `scripts/prepare.py` synchronizes the bundled skill and npm version. CI checks for drift. GitHub Releases carry the wheel, source distribution, npm bridge and SHA-256 checksums. Upgrades resolve the latest stable release, verify the wheel digest, then use the installing environment's manager. No runtime code is pulled from a development branch.
+`_version.py` is the Python source of truth. `scripts/prepare.py` synchronizes the bundled skill and npm version. CI checks for drift. GitHub Releases carry the wheel, source distribution, npm bridge, Windows x64 and ARM64 launchers, WinGet and Scoop manifests, and SHA-256 checksums. Upgrades resolve the latest stable release, verify the wheel digest, then use the installing environment's manager. No runtime code is pulled from a development branch.

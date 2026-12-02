@@ -369,22 +369,17 @@ class ChromeTests(unittest.TestCase):
             ),
             self.tab(2, 3, "https://example.com/frames/"),
         )
-        location = (
-            {
-                "screen_rect_points": {"x": 3008, "y": 0, "width": 1000, "height": 800},
-                "scale": {"x": 2, "y": 2},
-            },
-            {"pixel_rect": {"x": 200, "y": 1200, "width": 80, "height": 20}},
-        )
-        with mock.patch.object(
-            codex_ui, "chrome_console_ocr_location", side_effect=[location, None]
-        ), mock.patch.object(codex_ui, "click_mouse") as click, mock.patch.object(
-            codex_ui.time, "sleep"
-        ):
-            codex_ui.restore_devtools(
-                target, codex_ui.DevToolsState(was_open=False, active_panel=None), False
-            )
-        click.assert_called_once_with(3990, 605.0)
+        def node(role, name, rect, subrole=""):
+            return codex_ui.AXNode(object(), None, 1, role, subrole, "", name, "", True, rect, ())
+
+        tab = node("AXRadioButton", "Console", codex_ui.Rect(3200, 580, 70, 28), "AXTabButton")
+        button = node("AXButton", "Close", codex_ui.Rect(3940, 581, 26, 26))
+        other = node("AXButton", "Close", codex_ui.Rect(3940, 618, 26, 26))
+        with mock.patch.object(codex_ui, "devtools_nodes", side_effect=[[tab, button, other], []]), mock.patch.object(
+            codex_ui, "chrome_console_ocr_location", return_value=None
+        ), mock.patch.object(codex_ui, "click_mouse") as click, mock.patch.object(codex_ui.time, "sleep"):
+            codex_ui.restore_devtools(target, codex_ui.DevToolsState(False, None), False)
+        click.assert_called_once_with(*button.frame.center)
 
     def test_console_entries_include_level_and_source(self) -> None:
         log = codex_ui.AXNode(

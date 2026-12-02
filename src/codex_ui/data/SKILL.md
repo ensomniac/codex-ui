@@ -9,7 +9,7 @@ description: Inspect and control the local desktop with codex-ui, including nati
 
 ## Get oriented
 
-Run `codex-ui doctor` when readiness is uncertain. If unavailable, install with the instructions at https://github.com/ensomniac/codex-ui. Run `codex-ui capabilities` for platform support and `codex-ui schema` for machine-readable command discovery. Native desktop control currently ships for macOS; do not imply otherwise.
+Run `codex-ui doctor` when readiness is uncertain. If unavailable, install with the instructions at https://github.com/ensomniac/codex-ui. Run `codex-ui capabilities` for platform support and `codex-ui schema` for machine-readable command discovery. Native desktop control ships for macOS and interactive Windows sessions. Use `schema COMMAND` to retrieve a single command.
 
 Resolve a precise target with `windows --app`, `--window-id`, `--app` plus `--title`, or a distinctive literal `--chrome-url` substring. `file://` pages work. An ambiguous target is a reason to narrow the selector, not guess.
 
@@ -40,7 +40,7 @@ Chrome inspection uses the running profile's DevTools and restores its layout an
 
 ## Plans and shared input
 
-`run --plan-file PLAN.json` groups related actions in one session. Plans use `schema_version: 1`, a `target`, and `actions` with `type` values `press`, `click_text`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `window_set`, `wait`, or `capture`. Re-observe when the next action depends on an uncertain state.
+`run --plan-file PLAN.json` groups related actions in one session. Plans use `schema_version: 1`, a `target`, and `actions` with `type` values `press`, `click_text`, `click`, `move`, `drag`, `scroll`, `type`, `key`, `window_set`, `wait`, or `capture`. Use `run --plan-file PLAN.json --check` to check every step offline. Use `wait-for --name TEXT --state present` or a `wait_for` plan step to verify a result before continuing. Inspect the UI after a failure before replaying a plan.
 
 Keep UI commands sequential. Blue means observing, red controlling, amber yielding to physical input, green completed. Let an amber command resume after three quiet seconds. The controller restores the pointer after control, including failures. Trust the reported state and do not work around a failed indicator with hidden input injection.
 

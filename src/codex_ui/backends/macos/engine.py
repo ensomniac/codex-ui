@@ -58,10 +58,16 @@ except ImportError as exc:  # pragma: no cover - exercised by doctor in practice
     ) from exc
 from ..._version import __version__ as VERSION
 from ...config import SCHEMA_VERSION, SCREENSHOTS_ROOT, RUNTIME_STATE_PATH
-from ...models import (AXNode, AmbiguousTargetError, ChromeTabInfo, DisplayInfo, Rect,
+from ...models import (AXNode, NoMatchError, AmbiguousTargetError, ChromeTabInfo, DisplayInfo, Rect,
                        ResolvedTarget, TargetSpec, UIControlError, WindowInfo,
                        friendly_action, friendly_role, json_value, normalize_role, text_matches)
 from ...parser import WINDOW_PRESETS, build_parser
+from ...conditions import wait_for
+from ...plans import run_steps
+from ..common import (read_ocr, DEVTOOLS_RESULT_PREFIX, filter_windows, select_occurrence, target_from_args,
+                      target_from_mapping, preset_window_rect, rect_matches, load_capture_metadata,
+                      capture_pixel_to_screen, point_from_args, ocr_text_matches, devtools_eval_wrapper,
+                      build_dom_expression)
 from .browser_scripts import (CHROME_ACTIVE_QUERY_JXA, CHROME_ACTIVATE_JXA,
                               CHROME_DEVELOPER_MENU_JXA, CHROME_QUERY_JXA)
 
@@ -70,41 +76,8 @@ EVENT_MAGIC = 0x434F4445585549  # "CODEXUI"
 DEFAULT_USER_IDLE_SECONDS = 3.0
 INDICATOR_SHOW_SECONDS = 0.10
 INDICATOR_DONE_SECONDS = 0.45
-DEVTOOLS_RESULT_PREFIX = "__CODEX_UI_RESULT__:"
-
-def filter_windows(
-    windows: Iterable[WindowInfo],
-    *,
-    app: str | None = None,
-    title: str | None = None,
-    pid: int | None = None,
-) -> list[WindowInfo]:
-    matches = []
-    for window in windows:
-        if pid is not None and window.pid != pid:
-            continue
-        if app and app.casefold() not in window.app.casefold():
-            continue
-        if title and title.casefold() not in window.title.casefold():
-            continue
-        matches.append(window)
-    return matches
 
 
-def select_occurrence(items: Sequence[Any], occurrence: int | None, description: str) -> Any:
-    if not items:
-        raise UIControlError(f"No {description} matched")
-    if occurrence is not None:
-        if occurrence < 1 or occurrence > len(items):
-            raise UIControlError(
-                f"{description} occurrence {occurrence} is out of range; {len(items)} matched"
-            )
-        return items[occurrence - 1]
-    if len(items) > 1:
-        raise AmbiguousTargetError(
-            f"{len(items)} {description}s matched; add --occurrence or a narrower selector"
-        )
-    return items[0]
 
 
 def list_displays() -> list[DisplayInfo]:
@@ -358,27 +331,6 @@ def nearest_window_for_chrome(tab: ChromeTabInfo) -> WindowInfo:
     return sorted(matches, key=lambda item: (item[0], item[1].z_index))[0][1]
 
 
-def target_from_args(args: argparse.Namespace) -> TargetSpec:
-    return TargetSpec(
-        window_id=getattr(args, "window_id", None),
-        app=getattr(args, "app", None),
-        title=getattr(args, "title", None),
-        chrome_url=getattr(args, "chrome_url", None),
-        frontmost=getattr(args, "frontmost", False),
-        occurrence=getattr(args, "occurrence", None),
-    )
-
-
-def target_from_mapping(row: dict[str, Any] | None) -> TargetSpec:
-    row = row or {}
-    return TargetSpec(
-        window_id=int(row["window_id"]) if row.get("window_id") is not None else None,
-        app=row.get("app"),
-        title=row.get("title"),
-        chrome_url=row.get("chrome_url"),
-        frontmost=bool(row.get("frontmost", False)),
-        occurrence=int(row["occurrence"]) if row.get("occurrence") else None,
-    )
 
 
 def resolve_target(spec: TargetSpec, *, activate_chrome: bool = False) -> ResolvedTarget:
@@ -427,48 +379,6 @@ def display_by_index(index: int) -> DisplayInfo:
         raise UIControlError(f"Display index must be between 1 and {len(displays)}")
     return displays[index - 1]
 
-
-def preset_window_rect(current: Rect, preset: str, display: DisplayInfo, margin: float) -> Rect:
-    if margin < 0:
-        raise UIControlError("Window preset margin cannot be negative")
-    usable = Rect(
-        display.rect.x + margin,
-        display.rect.y + margin,
-        display.rect.width - 2 * margin,
-        display.rect.height - 2 * margin,
-    )
-    if usable.width <= 0 or usable.height <= 0:
-        raise UIControlError("Window preset margin leaves no usable display area")
-    if preset == "maximize":
-        return usable
-    if preset == "center":
-        return Rect(
-            usable.x + (usable.width - current.width) / 2,
-            usable.y + (usable.height - current.height) / 2,
-            current.width,
-            current.height,
-        )
-    half_width = usable.width / 2
-    half_height = usable.height / 2
-    presets = {
-        "left-half": Rect(usable.x, usable.y, half_width, usable.height),
-        "right-half": Rect(usable.x + half_width, usable.y, half_width, usable.height),
-        "top-half": Rect(usable.x, usable.y, usable.width, half_height),
-        "bottom-half": Rect(usable.x, usable.y + half_height, usable.width, half_height),
-        "top-left": Rect(usable.x, usable.y, half_width, half_height),
-        "top-right": Rect(usable.x + half_width, usable.y, half_width, half_height),
-        "bottom-left": Rect(usable.x, usable.y + half_height, half_width, half_height),
-        "bottom-right": Rect(
-            usable.x + half_width,
-            usable.y + half_height,
-            half_width,
-            half_height,
-        ),
-    }
-    try:
-        return presets[preset]
-    except KeyError as exc:  # pragma: no cover - argparse normally constrains this
-        raise UIControlError(f"Unsupported window preset {preset!r}") from exc
 
 
 def requested_window_rect(
@@ -527,21 +437,6 @@ def validate_window_visibility(rect: Rect, allow_partial: bool) -> None:
             "to keep at least 64x64 points visible"
         )
 
-
-def rect_matches(
-    actual: Rect,
-    requested: Rect,
-    *,
-    position: bool,
-    size: bool,
-    tolerance: float = 2.0,
-) -> bool:
-    values: list[tuple[float, float]] = []
-    if position:
-        values.extend(((actual.x, requested.x), (actual.y, requested.y)))
-    if size:
-        values.extend(((actual.width, requested.width), (actual.height, requested.height)))
-    return all(abs(left - right) <= tolerance for left, right in values)
 
 
 def set_ax_window_rect(
@@ -819,6 +714,22 @@ class DevToolsState:
     active_panel: str | None
 
 
+def devtools_nodes(target: ResolvedTarget) -> list[AXNode]:
+    # The page, browser tabs and docked DevTools can all expose a Close button.
+    # Bind controls to the browser-owned frontend document.
+    selected = []
+    inside = set()
+    for node in traverse_ax(target):
+        if node.role == "AXWebArea":
+            belongs = str(ax_get(node.element, "AXURL", "") or "").startswith("devtools://")
+        else:
+            belongs = id(node.parent) in inside
+        if belongs:
+            inside.add(id(node))
+            selected.append(node)
+    return selected
+
+
 def devtools_state(nodes: Sequence[AXNode]) -> DevToolsState:
     panels = [
         node
@@ -847,7 +758,7 @@ def ensure_chrome_console(
 ) -> list[AXNode]:
     if target.chrome_tab is None:
         raise UIControlError("Chrome DevTools commands require --chrome-url")
-    nodes = list(initial_nodes) if initial_nodes is not None else traverse_ax(target)
+    nodes = list(initial_nodes) if initial_nodes is not None else devtools_nodes(target)
     if console_prompt(nodes) is not None:
         return nodes
     ocr_location = initial_ocr_location
@@ -855,16 +766,24 @@ def ensure_chrome_console(
         # The menu bar can apply its Developer action to a different Chrome
         # window when several windows span multiple displays. Chrome's native
         # shortcut is delivered to the resolved front window.
-        press_key_chord("option+cmd+j")
+        console_tab = next((n for n in nodes if n.subrole == "AXTabButton"
+                            and n.description == "Console" and n.frame), None)
+        if console_tab:
+            click_mouse(*console_tab.frame.center)
+        else:
+            press_key_chord("option+cmd+j")
         for delay in (0.45, 0.80):
             time.sleep(delay)
+            nodes = devtools_nodes(target)
+            if console_prompt(nodes) is not None:
+                return nodes
             ocr_location = chrome_console_ocr_location(target)
             if ocr_location is not None:
                 break
     if ocr_location is None:
         raise UIControlError("Chrome DevTools Console did not become visible")
     focus_chrome_console_ocr(ocr_location)
-    nodes = traverse_ax(target)
+    nodes = devtools_nodes(target)
     if console_prompt(nodes) is not None:
         return nodes
     # Current Chrome builds can render docked DevTools while omitting the
@@ -878,33 +797,39 @@ def restore_devtools(target: ResolvedTarget, state: DevToolsState, keep_open: bo
     if keep_open:
         return
     if not state.was_open:
-        location = chrome_console_ocr_location(target)
-        if location is None:
-            raise UIControlError("Chrome DevTools could not be located for safe restoration")
-        capture, match = location
-        rect = match["pixel_rect"]
-        _, toolbar_y = capture_pixel_to_screen(
-            capture,
-            rect["x"] + rect["width"] / 2,
-            rect["y"] + rect["height"] / 2,
-        )
-        click_mouse(target.window.rect.right - 18, toolbar_y)
-        time.sleep(0.30)
-        if chrome_console_ocr_location(target) is not None:
-            raise UIControlError("Chrome DevTools remained visible after its close control was pressed")
-        return
+        nodes = devtools_nodes(target)
+        panels = [n for n in nodes if n.subrole == "AXTabButton" and n.frame]
+        close = [n for n in nodes if n.role == "AXButton" and n.name == "Close" and n.frame
+                 and any(abs(n.frame.center[1] - tab.frame.center[1]) <= 4 for tab in panels)]
+        if len(close) == 1:
+            click_mouse(*close[0].frame.center)
+        elif nodes or chrome_console_ocr_location(target) is not None:
+            # Chrome can omit the docked accessibility subtree. Toggle only
+            # after observing that the target has a visible DevTools frontend.
+            press_key_chord("option+cmd+i")
+        else:
+            return
+        for delay in (.15, .3, .6):
+            time.sleep(delay)
+            if not devtools_nodes(target) and chrome_console_ocr_location(target) is None:
+                return
+        raise UIControlError("Chrome DevTools remained open after restoring the target window")
     if not state.active_panel or state.active_panel == "Console":
         return
     panels = [
         node
-        for node in traverse_ax(target)
+        for node in devtools_nodes(target)
         if node.subrole == "AXTabButton" and node.description == state.active_panel
     ]
     panel = select_occurrence(panels, None, f"DevTools {state.active_panel} panel")
     if panel.frame is None:
         raise UIControlError(f"DevTools {state.active_panel} panel has no accessible frame")
     click_mouse(*panel.frame.center)
-    time.sleep(0.15)
+    for delay in (.15, .3, .6):
+        time.sleep(delay)
+        if devtools_state(devtools_nodes(target)).active_panel == state.active_panel:
+            return
+    raise UIControlError(f"Chrome did not restore the {state.active_panel} panel")
 
 
 def node_is_descendant(node: AXNode, ancestor: AXNode) -> bool:
@@ -1027,34 +952,6 @@ def set_clipboard_text(value: str) -> None:
         raise UIControlError("Could not prepare clipboard text")
 
 
-def devtools_eval_wrapper(expression: str) -> str:
-    prefix = json.dumps(DEVTOOLS_RESULT_PREFIX)
-    return f"""(() => {{
-const prefix = {prefix};
-const seen = new WeakSet();
-const replacer = (_key, item) => {{
-  if (typeof item === 'bigint') return `${{item}}n`;
-  if (typeof item === 'function') return `[Function ${{item.name || 'anonymous'}}]`;
-  if (typeof item === 'symbol') return String(item);
-  if (typeof Element !== 'undefined' && item instanceof Element) return {{
-    __type: 'Element', tag: item.tagName.toLowerCase(), id: item.id || null,
-    classes: Array.from(item.classList), text: (item.innerText || item.textContent || '').trim().slice(0, 500)
-  }};
-  if (item && typeof item === 'object') {{
-    if (seen.has(item)) return '[Circular]';
-    seen.add(item);
-  }}
-  return item;
-}};
-try {{
-  const value = ({expression});
-  const encoded = JSON.stringify(value, replacer);
-  copy(prefix + JSON.stringify({{ok: true, value: encoded === undefined ? {{__type: 'undefined'}} : JSON.parse(encoded)}}));
-}} catch (error) {{
-  copy(prefix + JSON.stringify({{ok: false, error: {{name: error.name, message: error.message, stack: error.stack || null}}}}));
-}}
-}})()"""
-
 
 def evaluate_in_devtools(
     nodes: Sequence[AXNode],
@@ -1101,80 +998,6 @@ def evaluate_in_devtools(
     finally:
         restore_clipboard(clipboard)
 
-
-def build_dom_expression(
-    selector: str,
-    *,
-    depth: int,
-    node_limit: int,
-    text_limit: int,
-    include_html: bool,
-    html_limit: int,
-    pierce_shadow: bool,
-) -> str:
-    return f"""(() => {{
-const selector = {json.dumps(selector)};
-const maxDepth = {depth};
-const nodeLimit = {node_limit};
-const textLimit = {text_limit};
-const includeHTML = {str(include_html).lower()};
-const htmlLimit = {html_limit};
-const pierceShadow = {str(pierce_shadow).lower()};
-let visited = 0;
-let truncated = false;
-const clip = (value, limit) => {{
-  const text = String(value || '').trim().replace(/\\s+/g, ' ');
-  return text.length > limit ? text.slice(0, limit) + '…' : text;
-}};
-const pathFor = (element) => {{
-  if (element.id) return '#' + CSS.escape(element.id);
-  const parts = [];
-  let current = element;
-  while (current && current.nodeType === Node.ELEMENT_NODE && parts.length < 6) {{
-    let part = current.tagName.toLowerCase();
-    const siblings = current.parentElement ? Array.from(current.parentElement.children).filter(node => node.tagName === current.tagName) : [];
-    if (siblings.length > 1) part += `:nth-of-type(${{siblings.indexOf(current) + 1}})`;
-    parts.unshift(part);
-    current = current.parentElement;
-  }}
-  return parts.join(' > ');
-}};
-const visit = (element, currentDepth) => {{
-  if (visited >= nodeLimit) {{ truncated = true; return null; }}
-  visited += 1;
-  const rect = element.getBoundingClientRect();
-  const style = getComputedStyle(element);
-  const attributes = Object.fromEntries(Array.from(element.attributes).map(attribute => [attribute.name, attribute.value]));
-  const record = {{
-    path: pathFor(element),
-    tag: element.tagName.toLowerCase(),
-    id: element.id || null,
-    classes: Array.from(element.classList),
-    attributes,
-    text: clip(element.innerText || element.textContent, textLimit),
-    rect: {{x: rect.x, y: rect.y, width: rect.width, height: rect.height}},
-    visible: style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) !== 0 && rect.width > 0 && rect.height > 0,
-    computed_style: {{display: style.display, visibility: style.visibility, opacity: style.opacity, color: style.color, background_color: style.backgroundColor, font_size: style.fontSize}},
-    child_element_count: element.children.length,
-    shadow_root: Boolean(element.shadowRoot),
-  }};
-  if (includeHTML) record.outer_html = clip(element.outerHTML, htmlLimit);
-  if (currentDepth < maxDepth) {{
-    const children = Array.from(element.children);
-    if (pierceShadow && element.shadowRoot) children.push(...element.shadowRoot.querySelectorAll(':scope > *'));
-    record.children = children.map(child => visit(child, currentDepth + 1)).filter(Boolean);
-  }}
-  return record;
-}};
-const matches = Array.from(document.querySelectorAll(selector));
-const roots = [];
-for (const element of matches) {{
-  const record = visit(element, 0);
-  if (record) roots.push(record);
-  if (visited >= nodeLimit) break;
-}}
-return {{url: location.href, title: document.title, selector, matched_count: matches.length, visited_count: visited, truncated, roots}};
-}})()"""
 
 
 def press_ax(
@@ -1703,126 +1526,11 @@ def capture_rect(
     return metadata
 
 
-def load_capture_metadata(image_or_metadata_path: str) -> dict[str, Any]:
-    path = Path(image_or_metadata_path).expanduser().resolve()
-    candidates = [path]
-    if path.suffix.lower() in {".jpg", ".jpeg", ".png"}:
-        candidates.insert(0, path.with_suffix(path.suffix + ".json"))
-    for candidate in candidates:
-        if candidate.exists() and candidate.suffix == ".json":
-            return json.loads(candidate.read_text())
-    raise UIControlError(f"No screenshot metadata sidecar was found for {path}")
-
-
-def capture_pixel_to_screen(
-    metadata: dict[str, Any], pixel_x: float, pixel_y: float
-) -> tuple[float, float]:
-    rect = metadata["screen_rect_points"]
-    scale = metadata["scale"]
-    return (
-        float(rect["x"]) + pixel_x / float(scale["x"]),
-        float(rect["y"]) + pixel_y / float(scale["y"]),
-    )
 
 
 def run_ocr(image_path: str, *, psm: int = 11) -> list[dict[str, Any]]:
-    if not Path(TESSERACT).exists():
-        raise UIControlError("Tesseract is unavailable; OCR fallback cannot run")
-    result = subprocess.run(
-        [TESSERACT, image_path, "stdout", "--psm", str(psm), "tsv"],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        raise UIControlError("Tesseract failed: " + (result.stderr.strip() or "unknown error"))
-    rows: list[dict[str, Any]] = []
-    # OCR text is untrusted TSV data and frequently contains bare quote marks
-    # from page copy. Treat quotes literally so one glyph cannot make the CSV
-    # reader swallow the remaining lines into a single field.
-    for row in csv.DictReader(
-        io.StringIO(result.stdout), delimiter="\t", quoting=csv.QUOTE_NONE
-    ):
-        text = (row.get("text") or "").strip()
-        if not text:
-            continue
-        try:
-            confidence = float(row.get("conf", -1))
-            rows.append(
-                {
-                    "text": text,
-                    "confidence": confidence,
-                    "line_key": ":".join(
-                        str(row.get(name, ""))
-                        for name in ("page_num", "block_num", "par_num", "line_num")
-                    ),
-                    "word_number": int(row.get("word_num", 0)),
-                    "pixel_rect": {
-                        "x": int(row["left"]),
-                        "y": int(row["top"]),
-                        "width": int(row["width"]),
-                        "height": int(row["height"]),
-                    },
-                }
-            )
-        except (KeyError, TypeError, ValueError):
-            continue
-    return rows
+    return read_ocr(image_path, TESSERACT, psm=psm)
 
-
-def ocr_text_matches(
-    words: Sequence[dict[str, Any]], text: str, contains: bool
-) -> list[dict[str, Any]]:
-    direct = [word for word in words if text_matches(word["text"], text, contains)]
-    if direct or len(text.split()) < 2:
-        return direct
-    groups: dict[str, list[dict[str, Any]]] = {}
-    for word in words:
-        groups.setdefault(str(word.get("line_key", "")), []).append(word)
-    wanted_count = len(text.split())
-    matches: list[dict[str, Any]] = []
-    for line in groups.values():
-        ordered = sorted(
-            line,
-            key=lambda word: (
-                int(word.get("word_number", 0)),
-                word["pixel_rect"]["x"],
-            ),
-        )
-        for start in range(len(ordered)):
-            spans = range(start + 1, len(ordered) + 1) if contains else [start + wanted_count]
-            for end in spans:
-                if end > len(ordered):
-                    continue
-                phrase = ordered[start:end]
-                actual = " ".join(word["text"] for word in phrase)
-                if not text_matches(actual, text, contains):
-                    continue
-                left = min(word["pixel_rect"]["x"] for word in phrase)
-                top = min(word["pixel_rect"]["y"] for word in phrase)
-                right = max(
-                    word["pixel_rect"]["x"] + word["pixel_rect"]["width"]
-                    for word in phrase
-                )
-                bottom = max(
-                    word["pixel_rect"]["y"] + word["pixel_rect"]["height"]
-                    for word in phrase
-                )
-                matches.append(
-                    {
-                        "text": actual,
-                        "confidence": min(word["confidence"] for word in phrase),
-                        "line_key": phrase[0].get("line_key", ""),
-                        "word_number": phrase[0].get("word_number", 0),
-                        "pixel_rect": {
-                            "x": left,
-                            "y": top,
-                            "width": right - left,
-                            "height": bottom - top,
-                        },
-                    }
-                )
-    return matches
 
 
 def chrome_console_ocr_location(
@@ -1833,12 +1541,15 @@ def chrome_console_ocr_location(
     # high-density displays. Uniform-block mode reads that toolbar reliably.
     words = run_ocr(capture["path"], psm=6)
     panels = [word for word in words if word["text"] in DEVTOOLS_PANEL_NAMES]
-    if len({word["text"] for word in panels}) < 3:
-        return None
-    console_words = [word for word in panels if word["text"] == "Console"]
-    if not console_words:
-        return None
-    return capture, max(console_words, key=lambda word: word["pixel_rect"]["y"])
+    for word in panels:
+        if word["text"] != "Console":
+            continue
+        rect = word["pixel_rect"]
+        same_row = {peer["text"] for peer in panels
+                    if abs(peer["pixel_rect"]["y"] - rect["y"]) <= rect["height"] / 2}
+        if len(same_row) >= 3:
+            return capture, word
+    return None
 
 
 def focus_chrome_console_ocr(
@@ -1884,33 +1595,6 @@ def click_text_fallback(
         "capture": capture,
     }
 
-
-def point_from_args(args: argparse.Namespace, target: ResolvedTarget | None) -> tuple[float, float]:
-    if getattr(args, "at", None):
-        return float(args.at[0]), float(args.at[1])
-    if getattr(args, "window_point", None):
-        if target is None:
-            raise UIControlError("--window-point requires a resolved target window")
-        return (
-            target.window.rect.x + float(args.window_point[0]),
-            target.window.rect.y + float(args.window_point[1]),
-        )
-    if getattr(args, "normalized", None):
-        if target is None:
-            raise UIControlError("--normalized requires a resolved target window")
-        nx, ny = map(float, args.normalized)
-        if not (0 <= nx <= 1 and 0 <= ny <= 1):
-            raise UIControlError("Normalized coordinates must be between 0 and 1")
-        return (
-            target.window.rect.x + target.window.rect.width * nx,
-            target.window.rect.y + target.window.rect.height * ny,
-        )
-    if getattr(args, "pixel", None):
-        if not getattr(args, "capture", None):
-            raise UIControlError("--pixel requires --capture IMAGE_OR_METADATA")
-        metadata = load_capture_metadata(args.capture)
-        return capture_pixel_to_screen(metadata, float(args.pixel[0]), float(args.pixel[1]))
-    raise UIControlError("Provide --at, --window-point, --normalized, or --capture with --pixel")
 
 
 class CommandContext:
@@ -2066,7 +1750,7 @@ def execute_chrome_inspection(
         context.wait_for_user()
         activate_chrome_target(target)
         context.wait_for_user()
-        initial_nodes = traverse_ax(target)
+        initial_nodes = devtools_nodes(target)
         initial_state = devtools_state(initial_nodes)
         initial_ocr_location = None
         if not initial_state.was_open:
@@ -2169,7 +1853,6 @@ def execute_plan(plan: dict[str, Any], capture_after: bool) -> dict[str, Any]:
         raise UIControlError("Plan actions must be a non-empty list")
     target_spec = target_from_mapping(plan.get("target"))
     target = resolve_target(target_spec)
-    results: list[dict[str, Any]] = []
     with CommandContext(target, "controlling", monitor_user=True) as context:
         context.wait_for_user()
         if target.chrome_tab is not None:
@@ -2177,9 +1860,9 @@ def execute_plan(plan: dict[str, Any], capture_after: bool) -> dict[str, Any]:
         else:
             activate_window(target.window)
         context.wait_for_user()
-        for index, action in enumerate(actions):
+        def perform(index, action):
             if not isinstance(action, dict) or not isinstance(action.get("type"), str):
-                raise UIControlError(f"Action {index + 1} must be an object with a type")
+                raise UIControlError(f"Action {index} must be an object with a type")
             action_type = action["type"].replace("-", "_")
             context.wait_for_user()
             if action_type == "press":
@@ -2202,7 +1885,7 @@ def execute_plan(plan: dict[str, Any], capture_after: bool) -> dict[str, Any]:
                             occurrence=action.get("occurrence"),
                         ),
                     }
-                except UIControlError:
+                except NoMatchError:
                     result = click_text_fallback(
                         target,
                         str(action["text"]),
@@ -2245,6 +1928,9 @@ def execute_plan(plan: dict[str, Any], capture_after: bool) -> dict[str, Any]:
                     allow_partial=bool(action.get("allow_partial", False)),
                     allow_constrained=bool(action.get("allow_constrained", False)),
                 )
+            elif action_type == "wait_for":
+                condition = argparse.Namespace(**{"role": None, "contains": False, "state": "present", "timeout": 5, **action})
+                result = wait_for(condition, lambda: [node.to_json() for node in traverse_ax(target)])
             elif action_type == "wait":
                 seconds = float(action.get("seconds", 0))
                 deadline = time.monotonic() + seconds
@@ -2256,13 +1942,15 @@ def execute_plan(plan: dict[str, Any], capture_after: bool) -> dict[str, Any]:
                 context.indicator.update("observing")
                 result = capture_rect(
                     target.window.rect,
-                    label=action.get("label", f"step-{index + 1}"),
+                    label=action.get("label", f"step-{index}"),
                     target=target,
                 )
                 context.indicator.update("controlling")
             else:
                 raise UIControlError(f"Unsupported plan action type {action['type']!r}")
-            results.append({"index": index + 1, "type": action["type"], "result": result})
+            return result
+
+        results = run_steps(actions, perform)
         final_capture = after_capture(target, capture_after, "after-plan")
         pause_count = context.monitor.pause_count if context.monitor else 0
     return {
@@ -2330,14 +2018,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             "collision_pauses": monitor.pause_count,
         }
     if command == "run":
-        raw = Path(args.plan_file).read_text() if args.plan_file else args.plan
-        try:
-            plan = json.loads(raw)
-        except json.JSONDecodeError as exc:
-            raise UIControlError(f"Invalid JSON plan: {exc}") from exc
-        if not isinstance(plan, dict):
-            raise UIControlError("Plan must be a JSON object")
-        return execute_plan(plan, args.capture_after)
+        return execute_plan(args.validated_plan, args.capture_after)
 
     if command == "capture" and (args.region or args.display):
         if args.region:
@@ -2447,6 +2128,14 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
             if indicator.panels:
                 indicator.finish(True)
 
+    if command == "wait-for":
+        background = bool(target.chrome_tab and target.chrome_tab.tab_index != target.chrome_tab.active_tab_index)
+        with CommandContext(target, "controlling" if background else "observing", monitor_user=background) as context:
+            if background:
+                context.wait_for_user()
+                activate_chrome_target(target)
+            return {"target": target.to_json(), **wait_for(args, lambda: [node.to_json() for node in traverse_ax(target)])}
+
     if command == "inspect":
         if args.focus:
             if target.chrome_tab:
@@ -2502,7 +2191,7 @@ def execute(args: argparse.Namespace) -> dict[str, Any]:
                         occurrence=args.element_occurrence,
                     ),
                 }
-            except UIControlError:
+            except NoMatchError:
                 result = click_text_fallback(
                     target,
                     args.text,
