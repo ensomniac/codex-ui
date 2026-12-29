@@ -1,5 +1,6 @@
 """Validate a whole action plan before its first desktop interaction."""
 import json
+import math
 from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
@@ -24,7 +25,13 @@ def load_plan(args):
     def invalid_number(value):
         raise UIControlError(f"{value} is not a JSON number")
 
-    plan = json.loads(raw, parse_constant=invalid_number)
+    def finite_float(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise UIControlError(f"Plan number {value} is outside the finite float range")
+        return number
+
+    plan = json.loads(raw, parse_constant=invalid_number, parse_float=finite_float)
     if isinstance(plan, dict):
         # Older callers omitted target to act on the foreground window.
         plan.setdefault("target", {})

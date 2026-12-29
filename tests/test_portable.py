@@ -58,6 +58,18 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(json.loads(output.getvalue())["action_count"], 1)
         native.assert_not_called()
 
+    def test_plan_check_rejects_overflowing_json_float(self):
+        plan = '{"schema_version":1,"actions":[{"type":"wait","seconds":1e309}]}'
+        for options in (["--check"], []):
+            with self.subTest(options=options):
+                output = io.StringIO()
+                with mock.patch("codex_ui.backends.registry.execute") as native, redirect_stdout(output):
+                    self.assertEqual(cli.main(["run", *options, "--plan", plan]), 1)
+                native.assert_not_called()
+                result = json.loads(output.getvalue())
+                self.assertFalse(result["ok"])
+                self.assertIn("finite", result["error"]["message"])
+
     def test_partial_plan_failure_identifies_completed_work(self):
         from codex_ui.plans import run_steps
 
