@@ -7,12 +7,25 @@ import os
 import sys
 import time
 import traceback
-from typing import Any
+from typing import Any, NoReturn
 
 from ._version import __version__
 from .config import SCHEMA_VERSION
 from .parser import build_parser
 from .models import PlanStepError
+
+
+class UsageError(Exception):
+    """Invalid CLI arguments reported by argparse."""
+
+
+class _CLIParser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        # Let argparse format stderr for the parser that detected the error.
+        try:
+            super().error(message)
+        except SystemExit as exc:
+            raise UsageError(message) from exc
 
 
 def command_schema(command_name: str | None = None) -> dict[str, Any]:
@@ -72,9 +85,16 @@ def main(arguments: list[str] | None = None) -> int:
             print(json.dumps({"ok": False, "schema_version": SCHEMA_VERSION, "version": __version__,
                               "command": None, "error": {"type": type(exc).__name__, "message": str(exc)}}))
             return 1
-    args = build_parser().parse_args(arguments)
-    output: dict[str, Any] = {"ok": True, "command": args.command, "version": __version__,
-                              "schema_version": SCHEMA_VERSION}
+    # Keep the global options and selected command even if a subparser fails.
+    args = argparse.Namespace()
+    try:
+        build_parser(_CLIParser).parse_args(arguments, namespace=args)
+    except UsageError as exc:
+        error = {"type": type(exc).__name__, "message": str(exc)}
+        _print_result(args, started, {"ok": False, "error": error})
+        return 2
+
+    output: dict[str, Any] = {"ok": True}
     try:
         output.update(dispatch(args))
     except Exception as exc:
@@ -85,6 +105,12 @@ def main(arguments: list[str] | None = None) -> int:
             output["completed_actions"] = exc.completed
         if os.environ.get("CODEX_UI_DEBUG"):
             output["error"]["traceback"] = traceback.format_exc()
+    _print_result(args, started, output)
+    return 0 if output["ok"] else 1
+
+
+def _print_result(args: argparse.Namespace, started: float, result: dict[str, Any]) -> None:
+    output = {"command": args.command, "version": __version__,
+              "schema_version": SCHEMA_VERSION, **result}
     output["duration_ms"] = round((time.perf_counter() - started) * 1000, 1)
     print(json.dumps(output, indent=None if args.compact else 2, sort_keys=True))
-    return 0 if output["ok"] else 1

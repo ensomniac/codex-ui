@@ -1,4 +1,4 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
@@ -6,12 +6,54 @@ import tempfile
 import unittest
 from unittest import mock
 
-from codex_ui import cli, lifecycle, skills
+from codex_ui import __version__, cli, lifecycle, skills
 from codex_ui.backends.registry import capabilities
 from codex_ui.models import Rect, UIControlError
 
 
 class ContractTests(unittest.TestCase):
+    def test_parse_errors_keep_versioned_json_and_usage(self):
+        for argv, command, detail in (
+            (["run", "--check"], "run", "--plan"),
+            ([], None, "command"),
+            (["--compact", "unknown"], None, "unknown"),
+            (["--compact", "inspect", "--limit", "bad"], "inspect", "--limit"),
+            (["run", "--check", "--plan", "{}", "--plan-file", "unused.json"], "run", "--plan-file"),
+            (["capabilities", "extra"], "capabilities", "extra"),
+        ):
+            with self.subTest(argv=argv), mock.patch.object(cli, "dispatch") as dispatch:
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with redirect_stdout(stdout), redirect_stderr(stderr):
+                    status = cli.main(argv)
+                dispatch.assert_not_called()
+                self.assertEqual(status, 2)
+                result = json.loads(stdout.getvalue())
+                self.assertIs(result["ok"], False)
+                self.assertEqual(result["command"], command)
+                self.assertEqual(result["schema_version"], 1)
+                self.assertEqual(result["version"], __version__)
+                self.assertGreaterEqual(result["duration_ms"], 0)
+                self.assertEqual(result["error"]["type"], "UsageError")
+                self.assertIn(detail, result["error"]["message"])
+                self.assertIn("-h", stderr.getvalue())
+                self.assertIn(result["error"]["message"], stderr.getvalue())
+                self.assertEqual(len(stdout.getvalue().splitlines()) == 1, "--compact" in argv)
+
+    def test_help_and_version_still_exit_with_text(self):
+        for argv, text in (
+            (["--help"], "--compact"),
+            (["run", "--help"], "--plan"),
+            (["--version"], f"codex-ui {__version__}"),
+        ):
+            with self.subTest(argv=argv):
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with redirect_stdout(stdout), redirect_stderr(stderr):
+                    with self.assertRaises(SystemExit) as raised:
+                        cli.main(argv)
+                self.assertEqual(raised.exception.code, 0)
+                self.assertIn(text, stdout.getvalue())
+                self.assertEqual(stderr.getvalue(), "")
+
     def test_unhealthy_doctor_is_a_failure(self):
         output = io.StringIO()
         with mock.patch.object(cli, "dispatch", return_value={"ok": False}), redirect_stdout(output):

@@ -51,8 +51,10 @@ def coordinate_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--pixel", nargs=2, type=float, metavar=("X", "Y"), help="Pixel in --capture")
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+def build_parser(
+    parser_class: type[argparse.ArgumentParser] = argparse.ArgumentParser,
+) -> argparse.ArgumentParser:
+    parser = parser_class(
         prog="codex-ui",
         description="Your agent. Your computer. Full control. Versioned JSON on stdout.",
     )
